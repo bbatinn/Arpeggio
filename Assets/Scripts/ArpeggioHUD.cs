@@ -12,6 +12,8 @@ namespace Arpeggio
     {
         [Header("Top-Left Musical Staff & Season")]
         [SerializeField] private Text zoneSeasonText;
+        [SerializeField] private Text objectiveText;
+        [SerializeField] private Text shardCountText;
         [SerializeField] private Image[] noteSlotIcons = new Image[4];
         [SerializeField] private Text[] noteSlotLabels = new Text[4];
 
@@ -40,12 +42,14 @@ namespace Arpeggio
         private float _toastTimer;
 
         public void BindReferences(
-            Text zoneTxt, Image[] noteIcons, Text[] noteLabels,
+            Text zoneTxt, Text objTxt, Text shardTxt, Image[] noteIcons, Text[] noteLabels,
             Image[] lifeImgs, Image[] energyImgs, Image[] skillImgs, Text[] skillTxts,
             GameObject bossObj, Text bossName, Image bossFill, Text bossShield,
             Text promptTxt, Text toastTxt, GameObject victoryObj)
         {
             zoneSeasonText = zoneTxt;
+            objectiveText = objTxt;
+            shardCountText = shardTxt;
             noteSlotIcons = noteIcons;
             noteSlotLabels = noteLabels;
             lifeCells = lifeImgs;
@@ -128,7 +132,13 @@ namespace Arpeggio
             if (gm == null) return;
 
             if (zoneSeasonText != null)
-                zoneSeasonText.text = $"{gm.CurrentZoneDisplay}  ({gm.CollectedNoteCount}/4 Notes)";
+                zoneSeasonText.text = $"{gm.CurrentZoneDisplay}  ({gm.CollectedNoteCount}/4 Sacred Notes)";
+
+            if (shardCountText != null)
+                shardCountText.text = $"Melody Shards: {gm.CollectedShardCount}/{gm.TotalShardCount}";
+
+            if (objectiveText != null)
+                objectiveText.text = gm.GetCurrentObjectiveText();
 
             // Musical Staff Notes
             for (int i = 0; i < 4; i++)

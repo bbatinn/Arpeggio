@@ -203,6 +203,28 @@ namespace Arpeggio
             _sfxSource.PlayOneShot(clip, sfxVolume);
         }
 
+        public void PlaySeasonAwakenFanfare()
+        {
+            var clip = SynthesizeArpeggio("SeasonAwaken", new[] { 329.63f, 415.30f, 493.88f, 659.25f }, 0.09f, 0.58f);
+            _sfxSource.PlayOneShot(clip, sfxVolume);
+        }
+
+        public void PlayShardNote(SeasonType season, int step)
+        {
+            float[] scale;
+            switch (season)
+            {
+                case SeasonType.Spring: scale = new[] { 329.63f, 415.30f, 493.88f, 659.25f }; break;
+                case SeasonType.Summer: scale = new[] { 392.00f, 466.16f, 587.33f, 783.99f }; break;
+                case SeasonType.Autumn: scale = new[] { 349.23f, 440.00f, 523.25f, 698.46f }; break;
+                case SeasonType.Winter: scale = new[] { 261.63f, 311.13f, 392.00f, 523.25f }; break;
+                default: scale = new[] { 261.63f, 329.63f, 392.00f, 523.25f }; break;
+            }
+            float freq = scale[Mathf.Clamp(step, 0, scale.Length - 1)];
+            var clip = SynthesizeChime($"Shard_{season}_{step}", new[] { freq, freq * 2f }, 0.34f, 0.44f);
+            _sfxSource.PlayOneShot(clip, sfxVolume);
+        }
+
         public void PlayVictoryFinale()
         {
             var clip = SynthesizeArpeggio("Victory", new[] { 261.63f, 329.63f, 392.00f, 493.88f, 523.25f, 659.25f, 783.99f }, 0.16f, 0.65f);

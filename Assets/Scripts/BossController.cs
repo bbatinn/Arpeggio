@@ -107,9 +107,12 @@ namespace Arpeggio
             }
 
             float nextX = transform.position.x;
-            if (Mathf.Abs(dx) > 3.6f)
+            if (Mathf.Abs(dx) > 3.8f)
             {
-                nextX = Mathf.Clamp(transform.position.x + signX * (moveSpeed * Time.deltaTime), arenaMinX, arenaMaxX);
+                float step = signX * (moveSpeed * Time.deltaTime);
+                float candidateX = Mathf.Clamp(transform.position.x + step, arenaMinX, arenaMaxX);
+                if (Mathf.Abs(_player.position.x - candidateX) >= 2.4f)
+                    nextX = candidateX;
             }
             transform.position = new Vector3(nextX, hoverY, 0f);
 

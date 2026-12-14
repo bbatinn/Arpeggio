@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace Arpeggio
 {
@@ -24,8 +26,9 @@ namespace Arpeggio
     }
 
     /// <summary>
-    /// Smoothly blends directional lighting, Trilight gradient ambient colors, custom SkyBackdrop shader
-    /// (Top/Mid/Horizon/Sun), fog, and seasonal particle systems across the Four Seasons zones.
+    /// Smoothly blends directional lighting, Trilight gradient ambient colors, SkyBackdrop shader,
+    /// and Global Volume ColorAdjustments saturation. Unawakened seasons start desaturated & silent,
+    /// then burst into vibrant color and particles the moment their Sacred Note is recovered.
     /// </summary>
     public class SeasonAtmosphereManager : MonoBehaviour
     {
@@ -34,10 +37,21 @@ namespace Arpeggio
         [Header("Scene References")]
         [SerializeField] private Light mainDirectionalLight;
         [SerializeField] private Renderer skyBackdropRenderer;
-        [SerializeField] private float blendSpeed = 2.5f;
+        [SerializeField] private Volume globalVolume;
+        [SerializeField] private float blendSpeed = 2.6f;
+
+        [Header("Muted vs Awakened Saturation (Editable in Inspector)")]
+        [SerializeField] private float mutedSaturation = -55f;
+        [SerializeField] private float awakenedSaturation = 14f;
 
         [Header("Four Seasons Atmosphere Profiles (Editable in Inspector)")]
         [SerializeField] private SeasonAtmosphereProfile[] profiles;
+
+        private readonly HashSet<SeasonType> _awakenedSeasons = new HashSet<SeasonType>
+        {
+            SeasonType.Courtyard,
+            SeasonType.Restored
+        };
 
         private SeasonType _activeSeason = SeasonType.Courtyard;
         private Color _targetLightColor = new Color(1f, 0.94f, 0.86f);
@@ -51,8 +65,10 @@ namespace Arpeggio
         private Color _targetBackdropSun = new Color(1.0f, 0.95f, 0.80f);
         private Color _targetFogColor = new Color(0.84f, 0.80f, 0.82f);
         private float _targetFogDensity = 0.006f;
+        private float _targetSaturation = 10f;
 
         private Material _skyMatInstance;
+        private ColorAdjustments _colorAdjustments;
         private Color _curTop, _curMid, _curHorizon, _curSun;
 
         private void Awake()
@@ -73,25 +89,53 @@ namespace Arpeggio
             if (skyBackdropRenderer != null)
                 _skyMatInstance = skyBackdropRenderer.material;
 
+            if (globalVolume == null)
+                globalVolume = FindFirstObjectByType<Volume>();
+            if (globalVolume != null && globalVolume.profile != null)
+                globalVolume.profile.TryGet(out _colorAdjustments);
+
             ApplySeasonImmediate(SeasonType.Courtyard);
         }
 
-        public void ConfigureProfiles(Light dirLight, Renderer skyRenderer, SeasonAtmosphereProfile[] configuredProfiles)
+        public void ConfigureProfiles(Light dirLight, Renderer skyRenderer, Volume vol, SeasonAtmosphereProfile[] configuredProfiles)
         {
             mainDirectionalLight = dirLight;
             skyBackdropRenderer = skyRenderer;
+            globalVolume = vol;
             profiles = configuredProfiles;
+        }
+
+        public bool IsSeasonAwakened(SeasonType season)
+        {
+            return _awakenedSeasons.Contains(season);
+        }
+
+        public void AwakenSeason(SeasonType season)
+        {
+            if (_awakenedSeasons.Add(season))
+            {
+                SeasonalMusicManager.Instance?.PlaySeasonAwakenFanfare();
+                if (_activeSeason == season)
+                {
+                    RefreshTargetsForCurrentSeason();
+                }
+            }
         }
 
         public void SetSeason(SeasonType season)
         {
             if (_activeSeason == season) return;
             _activeSeason = season;
+            RefreshTargetsForCurrentSeason();
+        }
 
-            if (FindProfile(season, out var p))
+        private void RefreshTargetsForCurrentSeason()
+        {
+            if (FindProfile(_activeSeason, out var p))
             {
-                _targetLightColor = p.directionalLightColor;
-                _targetLightIntensity = p.lightIntensity;
+                bool isAwakened = IsSeasonAwakened(_activeSeason) || _activeSeason == SeasonType.Silence;
+                _targetLightColor = isAwakened ? p.directionalLightColor : Color.Lerp(p.directionalLightColor, new Color(0.75f, 0.78f, 0.84f), 0.55f);
+                _targetLightIntensity = isAwakened ? p.lightIntensity : p.lightIntensity * 0.72f;
                 _targetSkyColor = p.ambientSkyColor;
                 _targetEquatorColor = p.ambientEquatorColor;
                 _targetGroundColor = p.ambientGroundColor;
@@ -99,48 +143,39 @@ namespace Arpeggio
                 _targetBackdropMid = p.skyMidColor;
                 _targetBackdropHorizon = p.skyHorizonColor;
                 _targetBackdropSun = p.skySunColor;
-                _targetFogColor = p.fogColor;
-                _targetFogDensity = p.fogDensity;
+                _targetFogColor = isAwakened ? p.fogColor : Color.Lerp(p.fogColor, new Color(0.62f, 0.64f, 0.70f), 0.5f);
+                _targetFogDensity = isAwakened ? p.fogDensity : p.fogDensity * 1.3f;
+
+                if (_activeSeason == SeasonType.Courtyard) _targetSaturation = 6f;
+                else if (_activeSeason == SeasonType.Silence) _targetSaturation = -18f;
+                else _targetSaturation = isAwakened ? awakenedSaturation : mutedSaturation;
             }
 
-            UpdateParticlesForSeason(season);
+            UpdateParticlesForSeason(_activeSeason);
         }
 
         public void ApplySeasonImmediate(SeasonType season)
         {
             _activeSeason = season;
-            if (FindProfile(season, out var p))
+            RefreshTargetsForCurrentSeason();
+
+            if (mainDirectionalLight != null)
             {
-                _targetLightColor = p.directionalLightColor;
-                _targetLightIntensity = p.lightIntensity;
-                _targetSkyColor = p.ambientSkyColor;
-                _targetEquatorColor = p.ambientEquatorColor;
-                _targetGroundColor = p.ambientGroundColor;
-                _targetBackdropTop = p.skyTopColor;
-                _targetBackdropMid = p.skyMidColor;
-                _targetBackdropHorizon = p.skyHorizonColor;
-                _targetBackdropSun = p.skySunColor;
-                _targetFogColor = p.fogColor;
-                _targetFogDensity = p.fogDensity;
-
-                if (mainDirectionalLight != null)
-                {
-                    mainDirectionalLight.color = _targetLightColor;
-                    mainDirectionalLight.intensity = _targetLightIntensity;
-                }
-                RenderSettings.ambientSkyColor = _targetSkyColor;
-                RenderSettings.ambientEquatorColor = _targetEquatorColor;
-                RenderSettings.ambientGroundColor = _targetGroundColor;
-                RenderSettings.fogColor = _targetFogColor;
-                RenderSettings.fogDensity = _targetFogDensity;
-
-                _curTop = _targetBackdropTop;
-                _curMid = _targetBackdropMid;
-                _curHorizon = _targetBackdropHorizon;
-                _curSun = _targetBackdropSun;
-                ApplySkyShaderColors();
+                mainDirectionalLight.color = _targetLightColor;
+                mainDirectionalLight.intensity = _targetLightIntensity;
             }
-            UpdateParticlesForSeason(season);
+            RenderSettings.ambientSkyColor = _targetSkyColor;
+            RenderSettings.ambientEquatorColor = _targetEquatorColor;
+            RenderSettings.ambientGroundColor = _targetGroundColor;
+            RenderSettings.fogColor = _targetFogColor;
+            RenderSettings.fogDensity = _targetFogDensity;
+            if (_colorAdjustments != null) _colorAdjustments.saturation.Override(_targetSaturation);
+
+            _curTop = _targetBackdropTop;
+            _curMid = _targetBackdropMid;
+            _curHorizon = _targetBackdropHorizon;
+            _curSun = _targetBackdropSun;
+            ApplySkyShaderColors();
         }
 
         private void UpdateParticlesForSeason(SeasonType active)
@@ -151,8 +186,10 @@ namespace Arpeggio
                 var ps = profiles[i].ambientParticles;
                 if (ps == null) continue;
 
-                bool shouldPlay = profiles[i].season == active ||
-                                  (active == SeasonType.Restored && profiles[i].season == SeasonType.Spring);
+                bool seasonMatches = profiles[i].season == active && IsSeasonAwakened(active);
+                bool victoryBloom = active == SeasonType.Restored && profiles[i].season == SeasonType.Spring;
+                bool shouldPlay = seasonMatches || victoryBloom;
+
                 if (shouldPlay && !ps.isPlaying) ps.Play();
                 else if (!shouldPlay && ps.isPlaying) ps.Stop();
             }
@@ -188,6 +225,12 @@ namespace Arpeggio
             RenderSettings.ambientGroundColor = Color.Lerp(RenderSettings.ambientGroundColor, _targetGroundColor, t);
             RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, _targetFogColor, t);
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, _targetFogDensity, t);
+
+            if (_colorAdjustments != null)
+            {
+                float curSat = _colorAdjustments.saturation.value;
+                _colorAdjustments.saturation.Override(Mathf.Lerp(curSat, _targetSaturation, t));
+            }
 
             _curTop = Color.Lerp(_curTop, _targetBackdropTop, t);
             _curMid = Color.Lerp(_curMid, _targetBackdropMid, t);

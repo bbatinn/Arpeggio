@@ -16,6 +16,7 @@ namespace Arpeggio
         [SerializeField] private float telegraphDuration = 0.7f;
         [SerializeField] private float attackCooldown = 1.6f;
         [SerializeField] private float patrolHalfWidth = 5.5f;
+        [SerializeField] private float minPlayerSeparation = 1.45f;
 
         [Header("Visual Links")]
         [SerializeField] private Renderer bodyRenderer;
@@ -126,7 +127,7 @@ namespace Arpeggio
             }
             else
             {
-                if (Mathf.Abs(dx) > attackRange * 0.8f)
+                if (Mathf.Abs(dx) > Mathf.Max(minPlayerSeparation, attackRange * 0.8f))
                     MoveX(signX);
             }
 
@@ -143,9 +144,28 @@ namespace Arpeggio
 
         private void MoveX(float dirX)
         {
-            float nextX = Mathf.Clamp(transform.position.x + dirX * (moveSpeed * Time.deltaTime),
-                _spawnX - patrolHalfWidth, _spawnX + patrolHalfWidth);
-            transform.position = new Vector3(nextX, transform.position.y, 0f);
+            float step = dirX * (moveSpeed * Time.deltaTime);
+            float candidateX = Mathf.Clamp(transform.position.x + step, _spawnX - patrolHalfWidth, _spawnX + patrolHalfWidth);
+
+            // Prevent walking inside the player's mesh
+            if (_player != null)
+            {
+                float curDist = Mathf.Abs(_player.position.x - transform.position.x);
+                float nextDist = Mathf.Abs(_player.position.x - candidateX);
+                if (nextDist < minPlayerSeparation && nextDist < curDist)
+                    return;
+            }
+
+            // Prevent clipping through solid walls, gates, or ledge foundations
+            Vector3 castOrigin = new Vector3(transform.position.x, transform.position.y + 0.15f, 0f);
+            Vector3 castDir = new Vector3(Mathf.Sign(dirX), 0f, 0f);
+            if (Physics.SphereCast(castOrigin, 0.42f, castDir, out var hit, Mathf.Abs(step) + 0.55f))
+            {
+                if (!hit.collider.isTrigger && hit.collider.gameObject != gameObject && !hit.collider.TryGetComponent<PlayerController>(out _))
+                    return;
+            }
+
+            transform.position = new Vector3(candidateX, transform.position.y, 0f);
         }
 
         private void ExecuteAttack(float signX)

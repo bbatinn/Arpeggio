@@ -6,8 +6,9 @@ using UnityEngine.SceneManagement;
 namespace Arpeggio
 {
     /// <summary>
-    /// Central game state coordinator: tracks 4 Seasonal Notes (Do, Mi, Sol, Si), unlocked abilities,
-    /// Temple Gate unsealing, Boss defeat, Victory state, demo timer, and run resets (R).
+    /// Central game state coordinator: tracks 4 Sacred Season Notes (Do, Mi, Sol, Si),
+    /// 16 Melody Shards, unlocked abilities, Season Awakening, Temple Gate unsealing,
+    /// Boss defeat, Victory state, and clear live player objectives.
     /// </summary>
     public class GameManager : MonoBehaviour
     {
@@ -21,6 +22,8 @@ namespace Arpeggio
 
         [Header("Progression State (Read-Only at Runtime)")]
         [SerializeField] private bool[] collectedNotes = new bool[4];
+        [SerializeField] private int collectedMelodyShards;
+        [SerializeField] private int totalMelodyShards = 16;
         [SerializeField] private bool windDashUnlocked;
         [SerializeField] private bool spiritArcUnlocked;
         [SerializeField] private bool chordSmashUnlocked;
@@ -33,6 +36,8 @@ namespace Arpeggio
         public string CurrentZoneDisplay { get; private set; } = "Central Courtyard";
         public SeasonType CurrentSeason { get; private set; } = SeasonType.Courtyard;
 
+        public int CollectedShardCount => collectedMelodyShards;
+        public int TotalShardCount => totalMelodyShards;
         public BossController Boss => boss;
         public ResonanceAltar Altar => resonanceAltar;
         public PlayerController Player => player;
@@ -72,25 +77,23 @@ namespace Arpeggio
             }
         }
 
-        public void SetGameplayActive(bool active)
-        {
-            IsGameplayActive = active;
-        }
+        public void SetGameplayActive(bool active) => IsGameplayActive = active;
 
         public void StartDemo()
         {
             IsGameplayActive = true;
             RunElapsedSeconds = 0f;
-            ShowToast("Explore the Four Seasons, recover Do-Mi-Sol-Si, and restore Vivaldi's Harmony!", 4.5f);
+            ShowToast("The Guardian of Silence froze the Four Seasons. Awaken Spring to begin!", 4.5f);
             NotifyStateChanged();
         }
 
-        public void ConfigureSceneRefs(TempleGate gate, BossController bossCtrl, ResonanceAltar altar, PlayerController playerCtrl)
+        public void ConfigureSceneRefs(TempleGate gate, BossController bossCtrl, ResonanceAltar altar, PlayerController playerCtrl, int shardCount = 16)
         {
             templeGate = gate;
             boss = bossCtrl;
             resonanceAltar = altar;
             player = playerCtrl;
+            totalMelodyShards = shardCount;
         }
 
         public bool HasNote(NoteId note)
@@ -107,6 +110,39 @@ namespace Arpeggio
                 for (int i = 0; i < collectedNotes.Length; i++)
                     if (collectedNotes[i]) count++;
                 return count;
+            }
+        }
+
+        public string GetCurrentObjectiveText()
+        {
+            if (IsVictory) return "Harmony Restored — Vivaldi's Four Seasons Live!";
+            if (IsBossDefeated) return "Play Do -> Mi -> Sol -> Si [1-4] at the Resonance Altar!";
+            if (CollectedNoteCount >= 4) return "Enter the unsealed Sanctum & defeat the Guardian of Silence!";
+
+            switch (CurrentSeason)
+            {
+                case SeasonType.Courtyard:
+                    return "Head East into the muted Spring Garden to awaken the first Season.";
+                case SeasonType.Spring:
+                    return HasNote(NoteId.Do)
+                        ? "Spring Awakened! Cross the Summer Bridge East using Wind Dash [Shift]."
+                        : "Defeat Spring Wisps, attune Wind Dash [E], and recover Note Do!";
+                case SeasonType.Summer:
+                    return HasNote(NoteId.Mi)
+                        ? "Summer Awakened! Continue East into the Autumn Lanterns."
+                        : "Attune Spirit Arc [E], then shoot the high Golden Bell [RMB] to unseal Note Mi!";
+                case SeasonType.Autumn:
+                    return HasNote(NoteId.Sol)
+                        ? "Autumn Awakened! Advance East to the frozen Winter Pavilion."
+                        : "Attune Chord Smash [E], shatter the Shielded Spirit [Q], and recover Note Sol!";
+                case SeasonType.Winter:
+                    return HasNote(NoteId.Si)
+                        ? "All 4 Seasons Awakened! Enter the Temple Gate ahead."
+                        : "Defeat the Winter Spirits to unseal Note Si and open the Sanctum Gate!";
+                case SeasonType.Silence:
+                    return "Defeat the Guardian of Silence (break its shield with Chord Smash [Q])!";
+                default:
+                    return "Recover the 4 Seasonal Notes (Do, Mi, Sol, Si) to restore Harmony.";
             }
         }
 
@@ -141,6 +177,12 @@ namespace Arpeggio
             NotifyStateChanged();
         }
 
+        public void CollectMelodyShard()
+        {
+            collectedMelodyShards++;
+            NotifyStateChanged();
+        }
+
         public void CollectNote(NoteId note, SeasonType noteSeason)
         {
             int idx = (int)note;
@@ -154,21 +196,24 @@ namespace Arpeggio
                 SeasonalMusicManager.Instance.UnlockNoteLayer(note);
             }
 
+            // Burst muted season into full color & life!
+            SeasonAtmosphereManager.Instance?.AwakenSeason(noteSeason);
+
             if (player != null)
             {
-                GameFeelManager.Instance?.SpawnParticleBurst(player.transform.position + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.25f), 18, 5.8f, 0.26f);
-                GameFeelManager.Instance?.SpawnFloatingText(player.transform.position + Vector3.up * 2.1f, $"Note {note}!", new Color(1f, 0.88f, 0.3f), 28);
+                GameFeelManager.Instance?.SpawnParticleBurst(player.transform.position + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.25f), 22, 6.4f, 0.28f);
+                GameFeelManager.Instance?.SpawnFloatingText(player.transform.position + Vector3.up * 2.1f, $"{noteSeason} Awakened!", new Color(1f, 0.88f, 0.3f), 28);
             }
 
             int total = CollectedNoteCount;
-            ShowToast($"Recovered Note {note} ({noteSeason}) — {total}/4 Notes!", 3.4f);
+            ShowToast($"{noteSeason} Awakened! Recovered Note {note} ({total}/4 Sacred Notes)", 3.8f);
 
             if (total >= 4 && templeGate != null)
             {
                 templeGate.OpenGate();
                 if (SeasonalMusicManager.Instance != null)
                     SeasonalMusicManager.Instance.PlayGateOpen();
-                ShowToast("All 4 Seasonal Notes gathered! The North Temple Gate is unsealed!", 4.5f);
+                ShowToast("All 4 Seasons Awakened! The Sanctum Gate is unsealed!", 4.5f);
             }
 
             NotifyStateChanged();

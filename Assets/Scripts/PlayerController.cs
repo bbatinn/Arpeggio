@@ -18,7 +18,7 @@ namespace Arpeggio
 
         [Header("2.5D Movement & Jump")]
         [SerializeField] private float moveSpeed = 8.4f;
-        [SerializeField] private float jumpVelocity = 11.8f;
+        [SerializeField] private float jumpVelocity = 12.6f;
         [SerializeField] private float gravity = -28f;
         [SerializeField] private float coyoteTime = 0.12f;
         [SerializeField] private float jumpBufferTime = 0.12f;

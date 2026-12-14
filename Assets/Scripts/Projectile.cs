@@ -4,6 +4,7 @@ namespace Arpeggio
 {
     /// <summary>
     /// 2.5D linear projectile flying strictly in the X-Y gameplay plane (Z = 0).
+    /// Player projectiles can ring Resonance Bells in addition to damaging enemies/boss.
     /// </summary>
     public class Projectile : MonoBehaviour
     {
@@ -46,10 +47,17 @@ namespace Arpeggio
             for (int i = 0; i < hits.Length; i++)
             {
                 Collider col = hits[i];
-                if (col.isTrigger) continue;
 
                 if (_fromPlayer)
                 {
+                    if (col.TryGetComponent<ResonanceBell>(out var bell))
+                    {
+                        bell.RingBell();
+                        Destroy(gameObject);
+                        return;
+                    }
+                    if (col.isTrigger) continue;
+
                     if (col.TryGetComponent<EnemyController>(out var enemy))
                     {
                         enemy.TakeDamage(damage, isHeavySmash: false);
@@ -70,6 +78,8 @@ namespace Arpeggio
                 }
                 else
                 {
+                    if (col.isTrigger) continue;
+
                     if (col.TryGetComponent<PlayerController>(out var player))
                     {
                         player.TakeDamage(damage);

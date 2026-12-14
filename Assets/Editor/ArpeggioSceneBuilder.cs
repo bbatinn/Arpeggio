@@ -41,7 +41,7 @@ namespace Arpeggio.Editor
 
             // 2. Lighting, Post-Processing Volume, Animated Sky Backdrop & 2.5D Camera
             var dirLight = CreateDirectionalLight();
-            CreateGlobalPostProcessVolume();
+            var globalVol = CreateGlobalPostProcessVolume();
             var skyBackdrop = CreateSkyBackdrop(mats["skyBackdrop"]);
             var cam = CreateSideScrollCamera();
 
@@ -75,8 +75,8 @@ namespace Arpeggio.Editor
             var springParent = new GameObject("01_Zone1_Garden_Spring");
             springParent.transform.SetParent(worldRoot.transform);
             BuildGroundedPlatform("Spring_Ground", new Vector3(28f, 0f, 0f), 32f, 4.6f, 6.5f, mats["springGrass"], mats["stoneFoundation"], springParent.transform);
-            BuildFloatingLedge("Spring_Ledge_1", new Vector3(31f, 1.5f, 0f), 5.5f, 3.6f, mats["springGrass"], mats["stone"], springParent.transform);
-            BuildFloatingLedge("Spring_Ledge_Note", new Vector3(38f, 2.4f, 0f), 5.8f, 3.6f, mats["springGrass"], mats["stone"], springParent.transform);
+            BuildFloatingLedge("Spring_Ledge_1", new Vector3(31f, 2.35f, 0f), 5.5f, 3.6f, mats["springGrass"], mats["stone"], springParent.transform);
+            BuildFloatingLedge("Spring_Ledge_Note", new Vector3(38.5f, 3.85f, 0f), 5.8f, 3.6f, mats["springGrass"], mats["stone"], springParent.transform);
             CreateZoneTrigger("Trigger_Spring", "Zone1_Garden", "Spring Garden (La Primavera)", SeasonType.Spring, false,
                 new Vector3(28f, 3.5f, 0f), new Vector3(31f, 9f, 5f), springParent.transform);
 
@@ -86,13 +86,19 @@ namespace Arpeggio.Editor
             BuildLantern(new Vector3(14f, 0f, -1.9f), mats["stone"], mats["lanternWarm"], springParent.transform, true);
             BuildParallaxMountain("Mtn_Spring_Near", new Vector3(28f, -0.5f, 16f), Vector3.one * 1.05f, mats["bgSpring"], meshes["mountain"], springParent.transform);
             BuildParallaxMountain("Mtn_Spring_Far", new Vector3(32f, 0.5f, 24f), new Vector3(1.35f, 1.4f, 1f), mats["bgFar"], meshes["mountain"], springParent.transform);
-            BuildForegroundSilhouette("Fg_Branch_Spring", new Vector3(29f, 5.2f, -3.1f), new Vector3(4.0f, 0.5f, 0.4f), mats["fgSilhouette"], springParent.transform);
+            BuildForegroundSilhouette("Fg_Branch_Spring", new Vector3(29f, 5.8f, -3.1f), new Vector3(4.0f, 0.5f, 0.4f), mats["fgSilhouette"], springParent.transform);
             BuildToriiGate(new Vector3(44f, 0f, 0f), mats["toriiWood"], mats["stone"], meshes["arch"], springParent.transform);
 
-            CreateAbilityShrine("Shrine_WindDash", new Vector3(22.5f, 0f, 0f), AbilityType.WindDash, mats["stone"], mats["shrineCyan"], meshes["crystal"], springParent.transform);
-            CreateMusicalNote("Note_Do_Spring", new Vector3(38f, 3.7f, 0f), NoteId.Do, SeasonType.Spring, mats["goldNote"], springParent.transform);
-            CreateEnemy("ShadowWisp_Spring_1", EnemyArchetype.ShadowWisp, new Vector3(27f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, springParent.transform);
-            CreateEnemy("ShadowWisp_Spring_2", EnemyArchetype.ShadowWisp, new Vector3(39f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, springParent.transform);
+            CreateAbilityShrine("Shrine_WindDash", new Vector3(21.5f, 0f, 0f), AbilityType.WindDash, mats["stone"], mats["shrineCyan"], meshes["crystal"], springParent.transform);
+            var wispS1 = CreateEnemy("ShadowWisp_Spring_1", EnemyArchetype.ShadowWisp, new Vector3(27f, 0.86f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 2.8f, springParent.transform);
+            var wispS2 = CreateEnemy("ShadowWisp_Spring_2", EnemyArchetype.ShadowWisp, new Vector3(39.5f, 0.86f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 2.8f, springParent.transform);
+            CreateMusicalNote("Note_Do_Spring", new Vector3(38.5f, 5.15f, 0f), NoteId.Do, SeasonType.Spring, mats["goldNote"], mats["shield"],
+                new[] { wispS1, wispS2 }, null, "Sealed! Defeat the Spring Shadow Wisps to awaken Spring.", springParent.transform);
+
+            CreateMelodyShard("Shard_Spring_1", new Vector3(17f, 1.2f, 0f), SeasonType.Spring, 0, mats["goldNote"], springParent.transform);
+            CreateMelodyShard("Shard_Spring_2", new Vector3(24.5f, 1.2f, 0f), SeasonType.Spring, 1, mats["goldNote"], springParent.transform);
+            CreateMelodyShard("Shard_Spring_3", new Vector3(31f, 3.55f, 0f), SeasonType.Spring, 2, mats["goldNote"], springParent.transform);
+            CreateMelodyShard("Shard_Spring_4", new Vector3(34.8f, 4.4f, 0f), SeasonType.Spring, 3, mats["goldNote"], springParent.transform);
             var springFx = CreateSeasonParticles("Particles_SpringPetals", new Vector3(28f, 7.5f, 0f), new Vector3(32f, 1f, 8f), new Color(1f, 0.72f, 0.85f), mats["particle"], springParent.transform);
 
             // --- Zone 2: Summer Bridge / L'Estate (x: 44..80, 7.2u chasm x: 52..59.2) ---
@@ -105,28 +111,35 @@ namespace Arpeggio.Editor
             BuildArchSupport(new Vector3(55.6f, -3.2f, 2.2f), mats["stoneFoundation"], meshes["arch"], summerParent.transform);
 
             BuildGroundedPlatform("Summer_Bridge_East", new Vector3(69.6f, 0f, 0f), 20.8f, 4.4f, 6.5f, mats["summerSand"], mats["stoneFoundation"], summerParent.transform);
-            BuildFloatingLedge("Summer_Ledge_Note", new Vector3(76f, 2.2f, 0f), 5.8f, 3.6f, mats["summerStone"], mats["stone"], summerParent.transform);
+            BuildFloatingLedge("Summer_Ledge_Note", new Vector3(76f, 2.4f, 0f), 5.8f, 3.6f, mats["summerStone"], mats["stone"], summerParent.transform);
             CreateZoneTrigger("Trigger_Summer", "Zone2_Bridge", "Summer Bridge (L'Estate)", SeasonType.Summer, false,
                 new Vector3(62f, 3.5f, 0f), new Vector3(35f, 10f, 5f), summerParent.transform);
 
-            BuildLantern(new Vector3(51f, 0f, 1.8f), mats["stone"], mats["lanternWarm"], summerParent.transform, true);
-            BuildLantern(new Vector3(60.2f, 0f, 1.8f), mats["stone"], mats["lanternWarm"], summerParent.transform, true);
+            BuildLantern(new Vector3(51f, 0f, 1.9f), mats["stone"], mats["lanternWarm"], summerParent.transform, true);
+            BuildLantern(new Vector3(60.2f, 0f, 1.9f), mats["stone"], mats["lanternWarm"], summerParent.transform, true);
             BuildParallaxMountain("Mtn_Summer_Near", new Vector3(63f, -0.5f, 16f), Vector3.one * 1.1f, mats["bgSummer"], meshes["mountain"], summerParent.transform);
             BuildParallaxMountain("Mtn_Summer_Far", new Vector3(66f, 0.6f, 24f), new Vector3(1.35f, 1.45f, 1f), mats["bgFar"], meshes["mountain"], summerParent.transform);
             BuildToriiGate(new Vector3(80f, 0f, 0f), mats["toriiWood"], mats["stone"], meshes["arch"], summerParent.transform);
 
-            CreateAbilityShrine("Shrine_SpiritArc", new Vector3(64f, 0f, 0f), AbilityType.SpiritArc, mats["stone"], mats["shrineCyan"], meshes["crystal"], summerParent.transform);
-            CreateMusicalNote("Note_Mi_Summer", new Vector3(76f, 3.5f, 0f), NoteId.Mi, SeasonType.Summer, mats["goldNote"], summerParent.transform);
-            CreateEnemy("DissonantCaster_Summer_1", EnemyArchetype.DissonantCaster, new Vector3(69f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, summerParent.transform);
-            CreateEnemy("DissonantCaster_Summer_2", EnemyArchetype.DissonantCaster, new Vector3(76f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.0f, summerParent.transform);
+            CreateAbilityShrine("Shrine_SpiritArc", new Vector3(63.5f, 0f, 0f), AbilityType.SpiritArc, mats["stone"], mats["shrineCyan"], meshes["crystal"], summerParent.transform);
+            var summerBell = CreateResonanceBell("Bell_Summer_Mi", new Vector3(72.5f, 5.8f, 0f), NoteId.Mi, mats["goldNote"], mats["stone"], summerParent.transform);
+            CreateMusicalNote("Note_Mi_Summer", new Vector3(76f, 3.7f, 0f), NoteId.Mi, SeasonType.Summer, mats["goldNote"], mats["shield"],
+                null, summerBell, "Sealed! Shoot the high Golden Bell above with Spirit Arc [RMB]!", summerParent.transform);
+            CreateEnemy("DissonantCaster_Summer_1", EnemyArchetype.DissonantCaster, new Vector3(68.5f, 0.86f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 2.8f, summerParent.transform);
+            CreateEnemy("DissonantCaster_Summer_2", EnemyArchetype.DissonantCaster, new Vector3(75.5f, 0.86f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 2.5f, summerParent.transform);
+
+            CreateMelodyShard("Shard_Summer_1", new Vector3(53.2f, 2.2f, 0f), SeasonType.Summer, 0, mats["goldNote"], summerParent.transform);
+            CreateMelodyShard("Shard_Summer_2", new Vector3(55.6f, 2.5f, 0f), SeasonType.Summer, 1, mats["goldNote"], summerParent.transform);
+            CreateMelodyShard("Shard_Summer_3", new Vector3(58.0f, 2.2f, 0f), SeasonType.Summer, 2, mats["goldNote"], summerParent.transform);
+            CreateMelodyShard("Shard_Summer_4", new Vector3(72.5f, 3.6f, 0f), SeasonType.Summer, 3, mats["goldNote"], summerParent.transform);
             var summerFx = CreateSeasonParticles("Particles_SummerSun", new Vector3(62f, 7.5f, 0f), new Vector3(34f, 1f, 8f), new Color(1f, 0.90f, 0.45f), mats["particle"], summerParent.transform);
 
             // --- Zone 3: Autumn Lanterns / L'Autunno (x: 80..116) ---
             var autumnParent = new GameObject("03_Zone3_Lanterns_Autumn");
             autumnParent.transform.SetParent(worldRoot.transform);
             BuildGroundedPlatform("Autumn_Ground", new Vector3(98f, 0f, 0f), 36f, 4.6f, 6.5f, mats["autumnFloor"], mats["stoneFoundation"], autumnParent.transform);
-            BuildFloatingLedge("Autumn_Ledge_Mid", new Vector3(103f, 1.7f, 0f), 5.5f, 3.6f, mats["autumnFloor"], mats["stone"], autumnParent.transform);
-            BuildFloatingLedge("Autumn_Ledge_Note", new Vector3(110f, 2.7f, 0f), 5.8f, 3.6f, mats["autumnFloor"], mats["stone"], autumnParent.transform);
+            BuildFloatingLedge("Autumn_Ledge_Mid", new Vector3(103f, 2.35f, 0f), 5.5f, 3.6f, mats["autumnFloor"], mats["stone"], autumnParent.transform);
+            BuildFloatingLedge("Autumn_Ledge_Note", new Vector3(110f, 3.85f, 0f), 5.8f, 3.6f, mats["autumnFloor"], mats["stone"], autumnParent.transform);
             CreateZoneTrigger("Trigger_Autumn", "Zone3_Lanterns", "Autumn Lanterns (L'Autunno)", SeasonType.Autumn, false,
                 new Vector3(98f, 3.5f, 0f), new Vector3(35f, 9f, 5f), autumnParent.transform);
 
@@ -142,17 +155,23 @@ namespace Arpeggio.Editor
             BuildToriiGate(new Vector3(116f, 0f, 0f), mats["toriiWood"], mats["stone"], meshes["arch"], autumnParent.transform);
 
             CreateAbilityShrine("Shrine_ChordSmash", new Vector3(88f, 0f, 0f), AbilityType.ChordSmash, mats["stone"], mats["shrineCyan"], meshes["crystal"], autumnParent.transform);
-            CreateMusicalNote("Note_Sol_Autumn", new Vector3(110f, 4.0f, 0f), NoteId.Sol, SeasonType.Autumn, mats["goldNote"], autumnParent.transform);
-            CreateEnemy("ShieldedSpirit_Autumn", EnemyArchetype.ShieldedSpirit, new Vector3(96f, 0.9f, 0f), mats["shieldedEnemy"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 4.0f, autumnParent.transform);
-            CreateEnemy("ShadowWisp_Autumn", EnemyArchetype.ShadowWisp, new Vector3(108f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 4.0f, autumnParent.transform);
+            var shieldedA1 = CreateEnemy("ShieldedSpirit_Autumn", EnemyArchetype.ShieldedSpirit, new Vector3(96f, 0.86f, 0f), mats["shieldedEnemy"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.2f, autumnParent.transform);
+            var wispA2 = CreateEnemy("ShadowWisp_Autumn", EnemyArchetype.ShadowWisp, new Vector3(108f, 0.86f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.2f, autumnParent.transform);
+            CreateMusicalNote("Note_Sol_Autumn", new Vector3(110f, 5.15f, 0f), NoteId.Sol, SeasonType.Autumn, mats["goldNote"], mats["shield"],
+                new[] { shieldedA1, wispA2 }, null, "Sealed! Shatter the Shielded Spirit [Q] and clear Autumn!", autumnParent.transform);
+
+            CreateMelodyShard("Shard_Autumn_1", new Vector3(84.5f, 1.2f, 0f), SeasonType.Autumn, 0, mats["goldNote"], autumnParent.transform);
+            CreateMelodyShard("Shard_Autumn_2", new Vector3(92f, 1.2f, 0f), SeasonType.Autumn, 1, mats["goldNote"], autumnParent.transform);
+            CreateMelodyShard("Shard_Autumn_3", new Vector3(103f, 3.55f, 0f), SeasonType.Autumn, 2, mats["goldNote"], autumnParent.transform);
+            CreateMelodyShard("Shard_Autumn_4", new Vector3(106.5f, 4.4f, 0f), SeasonType.Autumn, 3, mats["goldNote"], autumnParent.transform);
             var autumnFx = CreateSeasonParticles("Particles_AutumnLeaves", new Vector3(98f, 7.5f, 0f), new Vector3(36f, 1f, 8f), new Color(0.95f, 0.46f, 0.16f), mats["particle"], autumnParent.transform);
 
             // --- Zone 4: Winter Pavilion / L'Inverno (x: 116..150) ---
             var winterParent = new GameObject("04_Zone4_Pavilion_Winter");
             winterParent.transform.SetParent(worldRoot.transform);
             BuildGroundedPlatform("Winter_Ground", new Vector3(133f, 0f, 0f), 34f, 4.6f, 6.5f, mats["winterFloor"], mats["stoneFoundation"], winterParent.transform);
-            BuildFloatingLedge("Winter_Ledge_1", new Vector3(135f, 1.5f, 0f), 5.2f, 3.6f, mats["winterFloor"], mats["stone"], winterParent.transform);
-            BuildFloatingLedge("Winter_Ledge_Note", new Vector3(142f, 2.5f, 0f), 5.8f, 3.6f, mats["winterFloor"], mats["stone"], winterParent.transform);
+            BuildFloatingLedge("Winter_Ledge_1", new Vector3(135f, 2.35f, 0f), 5.2f, 3.6f, mats["winterFloor"], mats["stone"], winterParent.transform);
+            BuildFloatingLedge("Winter_Ledge_Note", new Vector3(142.5f, 3.85f, 0f), 5.8f, 3.6f, mats["winterFloor"], mats["stone"], winterParent.transform);
             CreateZoneTrigger("Trigger_Winter", "Zone4_Pavilion", "Winter Pavilion (L'Inverno)", SeasonType.Winter, false,
                 new Vector3(133f, 3.5f, 0f), new Vector3(33f, 9f, 5f), winterParent.transform);
 
@@ -162,9 +181,15 @@ namespace Arpeggio.Editor
             BuildParallaxMountain("Mtn_Winter_Near", new Vector3(133f, -0.5f, 16f), Vector3.one * 1.15f, mats["bgWinter"], meshes["mountain"], winterParent.transform);
             BuildParallaxMountain("Mtn_Winter_Far", new Vector3(135f, 0.5f, 24f), new Vector3(1.35f, 1.45f, 1f), mats["bgFar"], meshes["mountain"], winterParent.transform);
 
-            CreateMusicalNote("Note_Si_Winter", new Vector3(142f, 3.8f, 0f), NoteId.Si, SeasonType.Winter, mats["goldNote"], winterParent.transform);
-            CreateEnemy("ShadowWisp_Winter", EnemyArchetype.ShadowWisp, new Vector3(126f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 4.0f, winterParent.transform);
-            CreateEnemy("DissonantCaster_Winter", EnemyArchetype.DissonantCaster, new Vector3(139f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, winterParent.transform);
+            var wispW1 = CreateEnemy("ShadowWisp_Winter", EnemyArchetype.ShadowWisp, new Vector3(126f, 0.86f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, winterParent.transform);
+            var casterW2 = CreateEnemy("DissonantCaster_Winter", EnemyArchetype.DissonantCaster, new Vector3(139f, 0.86f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.0f, winterParent.transform);
+            CreateMusicalNote("Note_Si_Winter", new Vector3(142.5f, 5.15f, 0f), NoteId.Si, SeasonType.Winter, mats["goldNote"], mats["shield"],
+                new[] { wispW1, casterW2 }, null, "Sealed! Defeat the Winter Spirits to unseal Note Si!", winterParent.transform);
+
+            CreateMelodyShard("Shard_Winter_1", new Vector3(121f, 1.2f, 0f), SeasonType.Winter, 0, mats["goldNote"], winterParent.transform);
+            CreateMelodyShard("Shard_Winter_2", new Vector3(130f, 1.2f, 0f), SeasonType.Winter, 1, mats["goldNote"], winterParent.transform);
+            CreateMelodyShard("Shard_Winter_3", new Vector3(135f, 3.55f, 0f), SeasonType.Winter, 2, mats["goldNote"], winterParent.transform);
+            CreateMelodyShard("Shard_Winter_4", new Vector3(139f, 4.4f, 0f), SeasonType.Winter, 3, mats["goldNote"], winterParent.transform);
             var winterFx = CreateSeasonParticles("Particles_WinterSnow", new Vector3(133f, 7.5f, 0f), new Vector3(34f, 1f, 8f), new Color(0.86f, 0.96f, 1f), mats["particle"], winterParent.transform);
 
             // --- Temple Gate & Boss Arena (x: 150..188) ---
@@ -181,8 +206,8 @@ namespace Arpeggio.Editor
             var bossCtrl = CreateBoss(new Vector3(168f, 1.8f, 0f), mats["bossShadow"], mats["eyeGlow"], mats["shield"], meshes["crystal"], 154f, 182f, bossParent.transform);
             var altar = CreateResonanceAltar(new Vector3(179.5f, 0f, 0f), mats["stone"], bossParent.transform);
 
-            // Configure Trilight & Sky Shader Profiles
-            atmo.ConfigureProfiles(dirLight, skyBackdrop.GetComponent<Renderer>(), new[]
+            // Configure Trilight & Sky Shader Profiles (including Global Volume for muted-to-vibrant awakening)
+            atmo.ConfigureProfiles(dirLight, skyBackdrop.GetComponent<Renderer>(), globalVol, new[]
             {
                 new SeasonAtmosphereProfile
                 {
@@ -306,7 +331,7 @@ namespace Arpeggio.Editor
             // 5. Stylized Animated Player Cat Hero
             var playerCtrl = CreatePlayerCat(new Vector3(0f, 0.5f, 0f), mats, meshes["slashArc"]);
             cam.SetTarget(playerCtrl.transform, skyBackdrop.transform);
-            gm.ConfigureSceneRefs(gate, bossCtrl, altar, playerCtrl);
+            gm.ConfigureSceneRefs(gate, bossCtrl, altar, playerCtrl, 16);
 
             // 6. Full Demo Shell + Ori HUD + Floating Text Layer
             var floatingLayer = BuildHudAndDemoShell(mats["baton"]);
@@ -628,7 +653,7 @@ namespace Arpeggio.Editor
             return light;
         }
 
-        private static void CreateGlobalPostProcessVolume()
+        private static Volume CreateGlobalPostProcessVolume()
         {
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumeProfilePath);
             if (profile == null)
@@ -665,6 +690,7 @@ namespace Arpeggio.Editor
             var vol = volGo.AddComponent<Volume>();
             vol.isGlobal = true;
             vol.sharedProfile = profile;
+            return vol;
         }
 
         private static GameObject CreateSkyBackdrop(Material skyMat)
@@ -708,6 +734,7 @@ namespace Arpeggio.Editor
             cc.height = 1.6f;
             cc.radius = 0.42f;
             cc.center = new Vector3(0f, 0.8f, 0f);
+            cc.skinWidth = 0.03f;
 
             var visuals = new GameObject("Visuals");
             visuals.transform.SetParent(root.transform, false);
@@ -832,13 +859,13 @@ namespace Arpeggio.Editor
             var gate = new GameObject("SanctuaryToriiGate");
             gate.transform.SetParent(parent);
             gate.transform.position = pos;
-            CreatePrimitiveChild("Pillar_Back", PrimitiveType.Cylinder, new Vector3(0f, 2.5f, 2.2f), new Vector3(0.45f, 2.5f, 0.45f), beamMat, gate.transform, false);
-            CreatePrimitiveChild("Pillar_Front", PrimitiveType.Cylinder, new Vector3(0f, 2.5f, -2.2f), new Vector3(0.45f, 2.5f, 0.45f), beamMat, gate.transform, false);
-            CreatePrimitiveChild("Base_Back", PrimitiveType.Cube, new Vector3(0f, 0.25f, 2.2f), new Vector3(0.8f, 0.5f, 0.8f), baseMat, gate.transform, false);
-            CreatePrimitiveChild("Base_Front", PrimitiveType.Cube, new Vector3(0f, 0.25f, -2.2f), new Vector3(0.8f, 0.5f, 0.8f), baseMat, gate.transform, false);
-            CreatePrimitiveChild("CrossBeam", PrimitiveType.Cube, new Vector3(0f, 4.3f, 0f), new Vector3(0.55f, 0.36f, 5.2f), beamMat, gate.transform, false);
-            CreatePrimitiveChild("TopRoof", PrimitiveType.Cube, new Vector3(0f, 5.1f, 0f), new Vector3(0.85f, 0.42f, 6.2f), baseMat, gate.transform, false);
-            var arch = CreateMeshObj("GateArchCrown", archMesh, new Vector3(0f, 3.3f, 0f), new Vector3(0.95f, 0.65f, 1.0f), baseMat, gate.transform);
+            CreatePrimitiveChild("Pillar_Back", PrimitiveType.Cylinder, new Vector3(0f, 2.7f, 2.6f), new Vector3(0.45f, 2.7f, 0.45f), beamMat, gate.transform, false);
+            CreatePrimitiveChild("Pillar_Front", PrimitiveType.Cylinder, new Vector3(0f, 2.7f, -2.6f), new Vector3(0.45f, 2.7f, 0.45f), beamMat, gate.transform, false);
+            CreatePrimitiveChild("Base_Back", PrimitiveType.Cube, new Vector3(0f, 0.25f, 2.6f), new Vector3(0.8f, 0.5f, 0.8f), baseMat, gate.transform, false);
+            CreatePrimitiveChild("Base_Front", PrimitiveType.Cube, new Vector3(0f, 0.25f, -2.6f), new Vector3(0.8f, 0.5f, 0.8f), baseMat, gate.transform, false);
+            CreatePrimitiveChild("CrossBeam", PrimitiveType.Cube, new Vector3(0f, 4.7f, 0f), new Vector3(0.55f, 0.36f, 6.0f), beamMat, gate.transform, false);
+            CreatePrimitiveChild("TopRoof", PrimitiveType.Cube, new Vector3(0f, 5.5f, 0f), new Vector3(0.85f, 0.42f, 6.8f), baseMat, gate.transform, false);
+            var arch = CreateMeshObj("GateArchCrown", archMesh, new Vector3(0f, 3.6f, 0f), new Vector3(1.1f, 0.72f, 1.0f), baseMat, gate.transform);
             arch.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
         }
 
@@ -922,19 +949,40 @@ namespace Arpeggio.Editor
 
             var trig = go.AddComponent<SphereCollider>();
             trig.isTrigger = true;
-            trig.radius = 2.2f;
+            trig.radius = 2.3f;
             trig.center = new Vector3(0f, 0.8f, 0f);
 
-            CreatePrimitiveChild("Pedestal", PrimitiveType.Cylinder, new Vector3(0f, 0.45f, 0.4f), new Vector3(1.25f, 0.45f, 1.25f), stoneMat, go.transform, false);
-            var crystal = CreateMeshObj("Crystal", crystalMesh, new Vector3(0f, 1.6f, 0.4f), Vector3.one * 0.72f, crystalMat, go.transform);
+            // Placed cleanly behind the Z=0 gameplay lane so the cat never clips into the pedestal!
+            CreatePrimitiveChild("Pedestal", PrimitiveType.Cylinder, new Vector3(0f, 0.45f, 1.55f), new Vector3(1.25f, 0.45f, 1.25f), stoneMat, go.transform, false);
+            var crystal = CreateMeshObj("Crystal", crystalMesh, new Vector3(0f, 1.6f, 1.55f), Vector3.one * 0.72f, crystalMat, go.transform);
             crystal.AddComponent<AmbientBobAndSpin>().Configure(0.14f, 2.2f, new Vector3(0f, 70f, 0f));
-            BuildPointLight("ShrineLight", new Vector3(0f, 1.6f, 0.4f), new Color(0.3f, 0.88f, 1f), 2.5f, 7f, go.transform);
+            BuildPointLight("ShrineLight", new Vector3(0f, 1.6f, 1.55f), new Color(0.3f, 0.88f, 1f), 2.5f, 7f, go.transform);
 
             var shrine = go.AddComponent<AbilityShrine>();
             shrine.Configure(ability, crystal.GetComponent<Renderer>());
         }
 
-        private static void CreateMusicalNote(string name, Vector3 pos, NoteId noteId, SeasonType season, Material goldMat, Transform parent)
+        private static ResonanceBell CreateResonanceBell(string name, Vector3 pos, NoteId noteId, Material bellMat, Material frameMat, Transform parent)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+
+            var col = go.AddComponent<SphereCollider>();
+            col.isTrigger = true;
+            col.radius = 1.1f;
+
+            CreatePrimitiveChild("BellMount", PrimitiveType.Cube, new Vector3(0f, 0.9f, 0.8f), new Vector3(0.4f, 0.4f, 1.8f), frameMat, go.transform, false);
+            var bellBody = CreatePrimitiveChild("BellBody", PrimitiveType.Cylinder, Vector3.zero, new Vector3(1.05f, 0.65f, 1.05f), frameMat, go.transform, false);
+            CreatePrimitiveChild("BellClapper", PrimitiveType.Sphere, new Vector3(0f, -0.55f, 0f), Vector3.one * 0.34f, bellMat, go.transform, false);
+            BuildPointLight("BellLight", Vector3.zero, new Color(1f, 0.85f, 0.35f), 2.2f, 7f, go.transform);
+
+            var bell = go.AddComponent<ResonanceBell>();
+            bell.Configure(bellBody.GetComponent<Renderer>(), noteId);
+            return bell;
+        }
+
+        private static void CreateMelodyShard(string name, Vector3 pos, SeasonType season, int step, Material goldMat, Transform parent)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent);
@@ -942,18 +990,36 @@ namespace Arpeggio.Editor
 
             var trig = go.AddComponent<SphereCollider>();
             trig.isTrigger = true;
-            trig.radius = 1.4f;
+            trig.radius = 0.9f;
+
+            CreatePrimitiveChild("ShardCore", PrimitiveType.Sphere, Vector3.zero, new Vector3(0.36f, 0.30f, 0.30f), goldMat, go.transform, false);
+            CreatePrimitiveChild("ShardStem", PrimitiveType.Cube, new Vector3(0.14f, 0.30f, 0f), new Vector3(0.08f, 0.52f, 0.08f), goldMat, go.transform, false);
+
+            var shard = go.AddComponent<MelodyShardPickup>();
+            shard.Configure(season, step);
+        }
+
+        private static void CreateMusicalNote(string name, Vector3 pos, NoteId noteId, SeasonType season, Material goldMat, Material sealMat, EnemyController[] reqEnemies, ResonanceBell reqBell, string sealedHint, Transform parent)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent);
+            go.transform.position = pos;
+
+            var trig = go.AddComponent<SphereCollider>();
+            trig.isTrigger = true;
+            trig.radius = 1.45f;
 
             CreatePrimitiveChild("NoteHead", PrimitiveType.Sphere, Vector3.zero, new Vector3(0.64f, 0.50f, 0.50f), goldMat, go.transform, false);
             CreatePrimitiveChild("NoteStem", PrimitiveType.Cube, new Vector3(0.24f, 0.56f, 0f), new Vector3(0.12f, 0.98f, 0.12f), goldMat, go.transform, false);
             CreatePrimitiveChild("NoteFlag", PrimitiveType.Cube, new Vector3(0.46f, 0.92f, 0f), new Vector3(0.42f, 0.16f, 0.12f), goldMat, go.transform, false);
+            var sealCage = CreatePrimitiveChild("SilenceSealCage", PrimitiveType.Sphere, new Vector3(0f, 0.4f, 0f), Vector3.one * 2.1f, sealMat, go.transform, false);
             BuildPointLight("NoteLight", new Vector3(0f, 0.4f, 0f), new Color(1f, 0.82f, 0.25f), 2.4f, 6.5f, go.transform);
 
             var pickup = go.AddComponent<MusicalNotePickup>();
-            pickup.Configure(noteId, season);
+            pickup.Configure(noteId, season, reqEnemies, reqBell, sealCage, sealedHint);
         }
 
-        private static void CreateEnemy(string name, EnemyArchetype type, Vector3 pos, Material bodyMat, Material eyeMat, Material shieldMat, Material hpFillMat, Material hpBgMat, float halfPatrol, Transform parent)
+        private static EnemyController CreateEnemy(string name, EnemyArchetype type, Vector3 pos, Material bodyMat, Material eyeMat, Material shieldMat, Material hpFillMat, Material hpBgMat, float halfPatrol, Transform parent)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent);
@@ -985,6 +1051,7 @@ namespace Arpeggio.Editor
 
             var enemy = go.AddComponent<EnemyController>();
             enemy.Configure(type, body.GetComponent<Renderer>(), shield, worldHp, halfPatrol);
+            return enemy;
         }
 
         private static TempleGate CreateTempleGate(Vector3 pos, Material mat, Transform parent)
@@ -1037,17 +1104,17 @@ namespace Arpeggio.Editor
             trig.size = new Vector3(10.5f, 4f, 4.5f);
             trig.center = new Vector3(0f, 1.5f, 0f);
 
-            CreatePrimitiveChild("AltarDais", PrimitiveType.Cube, new Vector3(0f, 0.12f, 0.7f), new Vector3(9.6f, 0.24f, 2.4f), stoneMat, go.transform, false);
+            CreatePrimitiveChild("AltarDais", PrimitiveType.Cube, new Vector3(0f, 0.12f, 1.5f), new Vector3(9.6f, 0.24f, 2.4f), stoneMat, go.transform, false);
 
             var renderers = new Renderer[4];
             float[] xs = { -3.6f, -1.2f, 1.2f, 3.6f };
             string[] names = { "Pedestal_1_Do", "Pedestal_2_Mi", "Pedestal_3_Sol", "Pedestal_4_Si" };
             for (int i = 0; i < 4; i++)
             {
-                var p = CreatePrimitiveChild(names[i], PrimitiveType.Cylinder, new Vector3(xs[i], 0.78f, 0.7f), new Vector3(0.9f, 0.65f, 0.9f), stoneMat, go.transform, false);
+                var p = CreatePrimitiveChild(names[i], PrimitiveType.Cylinder, new Vector3(xs[i], 0.78f, 1.5f), new Vector3(0.9f, 0.65f, 0.9f), stoneMat, go.transform, false);
                 renderers[i] = p.GetComponent<Renderer>();
             }
-            BuildPointLight("AltarGlow", new Vector3(0f, 2.2f, 0.7f), new Color(1f, 0.85f, 0.45f), 2.2f, 11f, go.transform);
+            BuildPointLight("AltarGlow", new Vector3(0f, 2.2f, 1.5f), new Color(1f, 0.85f, 0.45f), 2.2f, 11f, go.transform);
 
             var altar = go.AddComponent<ResonanceAltar>();
             altar.Configure(renderers);
@@ -1126,16 +1193,18 @@ namespace Arpeggio.Editor
             var floatLayerRt = floatLayerGo.GetComponent<RectTransform>();
             StretchToFill(floatLayerRt);
 
-            // Top-Left Musical Staff Panel
+            // Top-Left Musical Staff, Shard Counter & Clear Objective Panel
             var staffFrame = CreatePanel("TopLeft_MusicalStaff_Frame", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(26f, -22f), new Vector2(446f, 124f), goldFrame);
+                new Vector2(26f, -22f), new Vector2(546f, 166f), goldFrame);
             var staffPanel = CreatePanel("TopLeft_MusicalStaff", staffFrame.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(440f, 118f), new Color(0.08f, 0.09f, 0.14f, 0.86f));
+                Vector2.zero, new Vector2(540f, 160f), new Color(0.08f, 0.09f, 0.14f, 0.86f));
 
-            var zoneText = CreateText("ZoneSeasonText", staffPanel.transform, font, "Central Courtyard (0/4 Notes)",
-                new Vector2(16f, -12f), new Vector2(410f, 30f), 20, TextAnchor.MiddleLeft, new Color(1f, 0.88f, 0.58f));
+            var zoneText = CreateText("ZoneSeasonText", staffPanel.transform, font, "Central Courtyard (0/4 Sacred Notes)",
+                new Vector2(16f, -10f), new Vector2(340f, 28f), 18, TextAnchor.MiddleLeft, new Color(1f, 0.88f, 0.58f));
+            var shardText = CreateText("ShardCountText", staffPanel.transform, font, "Melody Shards: 0/16",
+                new Vector2(360f, -10f), new Vector2(165f, 28f), 15, TextAnchor.MiddleRight, new Color(0.52f, 0.92f, 1f));
 
             var noteIcons = new Image[4];
             var noteLabels = new Text[4];
@@ -1143,13 +1212,16 @@ namespace Arpeggio.Editor
             for (int i = 0; i < 4; i++)
             {
                 var slot = CreatePanel($"NoteSlot_{i}", staffPanel.transform,
-                    new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f),
-                    new Vector2(16f + i * 102f, 12f), new Vector2(92f, 58f), new Color(0.14f, 0.16f, 0.22f, 0.92f));
+                    new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
+                    new Vector2(16f + i * 128f, -44f), new Vector2(118f, 54f), new Color(0.14f, 0.16f, 0.22f, 0.92f));
                 noteIcons[i] = slot.GetComponent<Image>();
                 noteLabels[i] = CreateText($"NoteLabel_{i}", slot.transform, font, noteNames[i],
-                    Vector2.zero, new Vector2(92f, 58f), 15, TextAnchor.MiddleCenter, Color.white);
+                    Vector2.zero, new Vector2(118f, 54f), 15, TextAnchor.MiddleCenter, Color.white);
                 StretchToFill(noteLabels[i].rectTransform);
             }
+
+            var objectiveText = CreateText("ObjectiveText", staffPanel.transform, font, "Head East into the muted Spring Garden.",
+                new Vector2(16f, -108f), new Vector2(508f, 44f), 15, TextAnchor.MiddleLeft, new Color(0.90f, 0.94f, 1f));
 
             // Bottom-Center Ori-Style HUD
             var bottomFrame = CreatePanel("BottomCenter_OriHUD_Frame", canvasGo.transform,
@@ -1248,7 +1320,7 @@ namespace Arpeggio.Editor
             toastRt.anchorMin = new Vector2(0.5f, 1f);
             toastRt.anchorMax = new Vector2(0.5f, 1f);
             toastRt.pivot = new Vector2(0.5f, 1f);
-            toastRt.anchoredPosition = new Vector2(0f, -112f);
+            toastRt.anchoredPosition = new Vector2(0f, -196f);
             toastRt.sizeDelta = new Vector2(900f, 44f);
             var toastTxt = toastObj.GetComponent<Text>();
             toastTxt.font = font;
@@ -1290,9 +1362,9 @@ namespace Arpeggio.Editor
             CenterTopRect(tHead.rectTransform, new Vector2(0f, -28f), new Vector2(600f, 70f));
 
             var tSub = CreateText("TitleSubtitle", titleCard.transform, font,
-                "Four Seasons of the Silent Sanctuary  •  2.5D Playable Demo",
-                Vector2.zero, new Vector2(600f, 36f), 19, TextAnchor.MiddleCenter, new Color(0.84f, 0.88f, 0.96f));
-            CenterTopRect(tSub.rectTransform, new Vector2(0f, -104f), new Vector2(600f, 36f));
+                "The Guardian of Silence froze the Four Seasons.\nGather 16 Melody Shards & awaken the 4 Sacred Notes to restore Harmony!",
+                Vector2.zero, new Vector2(600f, 54f), 17, TextAnchor.MiddleCenter, new Color(0.86f, 0.90f, 0.98f));
+            CenterTopRect(tSub.rectTransform, new Vector2(0f, -96f), new Vector2(600f, 54f));
 
             CreateMenuButton("Btn_PlayDemo", titleCard.transform, font, "Play Demo  [Enter]", new Vector2(0f, 12f), new Vector2(280f, 54f),
                 new Color(0.20f, 0.58f, 0.46f, 1f), shell.OnPlayDemoClicked);
@@ -1345,7 +1417,7 @@ namespace Arpeggio.Editor
                 new Color(0.26f, 0.24f, 0.36f, 1f), shell.OnToggleMuteClicked);
             pauseBackdrop.SetActive(false);
 
-            hud.BindReferences(zoneText, noteIcons, noteLabels, lifeImgs, energyImgs, skillImgs, skillTxts,
+            hud.BindReferences(zoneText, objectiveText, shardText, noteIcons, noteLabels, lifeImgs, energyImgs, skillImgs, skillTxts,
                 bossPanel, bossName, hpFillImg, bossShield, promptTxt, toastTxt, victoryFrame);
             shell.BindReferences(titleBackdrop, controlsModalFrame, pauseBackdrop, vTitle, new[] { titleMuteTxt, pauseMuteTxt });
 
