@@ -201,7 +201,7 @@ namespace Arpeggio
             switch (ability)
             {
                 case AbilityType.SpiritSlash: return "Spirit Slash [LMB]";
-                case AbilityType.WindDash: return "Wind Dash [Space / Shift]";
+                case AbilityType.WindDash: return "Wind Dash [Shift]";
                 case AbilityType.SpiritArc: return "Spirit Arc [RMB]";
                 case AbilityType.ChordSmash: return "Chord Smash [Q]";
                 default: return ability.ToString();

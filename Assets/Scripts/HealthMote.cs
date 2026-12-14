@@ -3,22 +3,24 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Green healing mote dropped by defeated enemies; restores +1 Life Cell when collected.
+    /// Green healing mote dropped by defeated enemies on the Z = 0 lane; restores +1 Life Cell when collected.
     /// </summary>
     public class HealthMote : MonoBehaviour
     {
         [SerializeField] private int healAmount = 1;
         [SerializeField] private float magnetRadius = 3.5f;
         [SerializeField] private float pickupRadius = 1.0f;
-        [SerializeField] private float moveSpeed = 7f;
+        [SerializeField] private float moveSpeed = 7.5f;
 
         private Transform _player;
+        private float _baseY;
         private float _bobSeed;
 
         private void Start()
         {
             var pc = FindFirstObjectByType<PlayerController>();
             if (pc != null) _player = pc.transform;
+            _baseY = transform.position.y;
             _bobSeed = Random.Range(0f, 6.28f);
         }
 
@@ -26,15 +28,13 @@ namespace Arpeggio
         {
             if (_player == null) return;
 
-            Vector3 pPos = _player.position + Vector3.up * 0.6f;
+            Vector3 pPos = _player.position + Vector3.up * 0.7f;
             float dist = Vector3.Distance(transform.position, pPos);
 
             if (dist <= pickupRadius)
             {
                 if (_player.TryGetComponent<PlayerController>(out var pc))
-                {
                     pc.Heal(healAmount);
-                }
                 Destroy(gameObject);
                 return;
             }
@@ -46,7 +46,8 @@ namespace Arpeggio
             else
             {
                 Vector3 pos = transform.position;
-                pos.y = 0.55f + Mathf.Sin(Time.time * 3.2f + _bobSeed) * 0.14f;
+                pos.y = _baseY + Mathf.Sin(Time.time * 3.2f + _bobSeed) * 0.14f;
+                pos.z = 0f;
                 transform.position = pos;
             }
 
@@ -57,7 +58,7 @@ namespace Arpeggio
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = "HealthMote";
-            go.transform.position = new Vector3(worldPos.x, 0.55f, worldPos.z);
+            go.transform.position = new Vector3(worldPos.x, worldPos.y + 0.55f, 0f);
             go.transform.localScale = Vector3.one * 0.42f;
 
             var col = go.GetComponent<Collider>();

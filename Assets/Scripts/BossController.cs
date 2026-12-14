@@ -3,17 +3,19 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Guardian of Silence Boss (12 HP): cycles through 3-Orb Radial Burst, Area Slam, and Silence Shield
-    /// (broken by Chord Smash [Q]). Defeating it activates the Resonance Altar.
+    /// 2.5D Guardian of Silence Boss (12 HP): hovers in the X-Y plane inside the Boss Arena,
+    /// firing 3-orb radial fans in X-Y, performing shockwave slams, and raising a Silence Shield.
     /// </summary>
     public class BossController : MonoBehaviour
     {
         [Header("Boss Tuning (Editable in Inspector)")]
         [SerializeField] private string bossTitle = "Guardian of Silence";
         [SerializeField] private int maxHp = 12;
-        [SerializeField] private float moveSpeed = 2.6f;
-        [SerializeField] private float attackInterval = 2.4f;
-        [SerializeField] private float slamRadius = 4.2f;
+        [SerializeField] private float moveSpeed = 3.0f;
+        [SerializeField] private float attackInterval = 2.3f;
+        [SerializeField] private float slamRadius = 4.4f;
+        [SerializeField] private float arenaMinX = 154f;
+        [SerializeField] private float arenaMaxX = 182f;
 
         [Header("Visual References")]
         [SerializeField] private Renderer bodyRenderer;
@@ -28,21 +30,25 @@ namespace Arpeggio
 
         private Transform _player;
         private Color _baseColor;
-        private float _stateTimer = 1.6f;
+        private float _baseY;
+        private float _stateTimer = 1.4f;
         private float _telegraphTimer;
         private int _patternIndex;
         private bool _telegraphing;
         private float _flashTimer;
 
-        public void Configure(Renderer body, GameObject shield)
+        public void Configure(Renderer body, GameObject shield, float minX, float maxX)
         {
             bodyRenderer = body;
             shieldDome = shield;
+            arenaMinX = minX;
+            arenaMaxX = maxX;
         }
 
         private void Start()
         {
             CurrentHp = maxHp;
+            _baseY = transform.position.y;
             if (shieldDome != null) shieldDome.SetActive(false);
 
             var pc = FindFirstObjectByType<PlayerController>();
@@ -71,39 +77,43 @@ namespace Arpeggio
                 if (_flashTimer <= 0f && !_telegraphing) SetColor(_baseColor);
             }
 
-            Vector3 toPlayer = _player.position - transform.position;
-            toPlayer.y = 0f;
-            float dist = toPlayer.magnitude;
-            if (toPlayer.sqrMagnitude > 0.01f)
-                transform.forward = Vector3.Slerp(transform.forward, toPlayer.normalized, 6f * Time.deltaTime);
+            float dx = _player.position.x - transform.position.x;
+            float signX = Mathf.Abs(dx) > 0.05f ? Mathf.Sign(dx) : -1f;
+            transform.rotation = Quaternion.Euler(0f, signX > 0f ? 90f : -90f, 0f);
+
+            float hoverY = _baseY + Mathf.Sin(Time.time * 2.2f) * 0.35f;
 
             if (_telegraphing)
             {
                 _telegraphTimer -= Time.deltaTime;
                 SetColor(new Color(0.95f, 0.25f, 0.85f));
+                transform.position = new Vector3(transform.position.x, hoverY, 0f);
                 if (_telegraphTimer <= 0f)
                 {
                     _telegraphing = false;
                     SetColor(_baseColor);
-                    ExecuteCurrentPattern(toPlayer.normalized);
+                    Vector3 aim = (_player.position + Vector3.up * 0.7f - transform.position).normalized;
+                    aim.z = 0f;
+                    if (aim.sqrMagnitude < 0.01f) aim = new Vector3(signX, 0f, 0f);
+                    ExecuteCurrentPattern(aim.normalized);
                     _patternIndex = (_patternIndex + 1) % 3;
                     _stateTimer = attackInterval;
                 }
                 return;
             }
 
-            if (dist > 3.2f)
+            float nextX = transform.position.x;
+            if (Mathf.Abs(dx) > 3.6f)
             {
-                Vector3 next = transform.position + toPlayer.normalized * (moveSpeed * Time.deltaTime);
-                next.y = transform.position.y;
-                transform.position = next;
+                nextX = Mathf.Clamp(transform.position.x + signX * (moveSpeed * Time.deltaTime), arenaMinX, arenaMaxX);
             }
+            transform.position = new Vector3(nextX, hoverY, 0f);
 
             _stateTimer -= Time.deltaTime;
             if (_stateTimer <= 0f)
             {
                 _telegraphing = true;
-                _telegraphTimer = 0.85f;
+                _telegraphTimer = 0.8f;
             }
         }
 
@@ -111,16 +121,16 @@ namespace Arpeggio
         {
             if (_patternIndex == 0)
             {
-                // 3-Orb Radial Burst
+                // 3-Orb Fan in X-Y plane
                 for (int i = -1; i <= 1; i++)
                 {
-                    Vector3 d = Quaternion.Euler(0f, i * 24f, 0f) * dirToPlayer;
+                    Vector3 d = Quaternion.Euler(0f, 0f, i * 20f) * dirToPlayer;
                     SpawnBossOrb(d);
                 }
             }
             else if (_patternIndex == 1)
             {
-                // Ground Slam
+                // Area Shockwave Slam
                 IsometricCamera.Instance?.Shake(0.25f, 0.2f);
                 SpawnBossSlamRing();
                 if (_player != null && Vector3.Distance(transform.position, _player.position) <= slamRadius)
@@ -131,16 +141,18 @@ namespace Arpeggio
             }
             else
             {
-                // Silence Shield + 5-Orb Ring
+                // Silence Shield + 5-Orb Arc
                 if (!HasShield && CurrentHp <= maxHp * 0.75f)
                 {
                     HasShield = true;
                     if (shieldDome != null) shieldDome.SetActive(true);
                     GameManager.Instance?.ShowToast("Boss raised a Silence Shield! Break it with Chord Smash [Q]!", 2.5f);
+                    GameManager.Instance?.NotifyStateChanged();
                 }
                 for (int i = 0; i < 5; i++)
                 {
-                    Vector3 d = Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward;
+                    float angle = Mathf.Lerp(-70f, 70f, i / 4f);
+                    Vector3 d = Quaternion.Euler(0f, 0f, angle) * dirToPlayer;
                     SpawnBossOrb(d);
                 }
             }
@@ -150,7 +162,7 @@ namespace Arpeggio
         {
             var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             orb.name = "BossSilenceOrb";
-            orb.transform.position = transform.position + Vector3.up * 0.9f + dir * 1.1f;
+            orb.transform.position = new Vector3(transform.position.x + dir.x * 1.1f, transform.position.y + dir.y * 0.6f, 0f);
             orb.transform.localScale = Vector3.one * 0.55f;
 
             var col = orb.GetComponent<Collider>();
@@ -173,10 +185,10 @@ namespace Arpeggio
 
         private void SpawnBossSlamRing()
         {
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             ring.name = "BossSlamRing";
-            ring.transform.position = transform.position + Vector3.up * 0.15f;
-            ring.transform.localScale = new Vector3(0.5f, 0.04f, 0.5f);
+            ring.transform.position = new Vector3(transform.position.x, transform.position.y, 0f);
+            ring.transform.localScale = new Vector3(0.5f, 0.5f, 0.2f);
 
             var col = ring.GetComponent<Collider>();
             if (col != null) Destroy(col);
@@ -186,7 +198,7 @@ namespace Arpeggio
                 rend.material.color = new Color(0.75f, 0.2f, 0.95f);
 
             var fx = ring.AddComponent<ExpandingRingVfx>();
-            fx.Init(slamRadius * 2f, 0.35f);
+            fx.Init(slamRadius * 1.9f, 0.35f);
         }
 
         public bool TakeDamage(int amount, bool isHeavySmash)

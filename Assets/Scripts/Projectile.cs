@@ -3,14 +3,14 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Simple linear projectile used by Spirit Arc (player) and Dissonant Caster / Boss orbs (enemies).
+    /// 2.5D linear projectile flying strictly in the X-Y gameplay plane (Z = 0).
     /// </summary>
     public class Projectile : MonoBehaviour
     {
         [SerializeField] private float speed = 16f;
         [SerializeField] private int damage = 1;
         [SerializeField] private float lifeTime = 2.4f;
-        [SerializeField] private float hitRadius = 0.5f;
+        [SerializeField] private float hitRadius = 0.55f;
 
         private Vector3 _dir;
         private bool _fromPlayer;
@@ -19,15 +19,17 @@ namespace Arpeggio
         public void Launch(Vector3 direction, bool fromPlayer, int dmg, float moveSpeed = 16f)
         {
             _dir = direction;
-            _dir.y = 0f;
-            if (_dir.sqrMagnitude < 0.001f) _dir = Vector3.forward;
+            _dir.z = 0f;
+            if (_dir.sqrMagnitude < 0.001f) _dir = Vector3.right;
             _dir.Normalize();
 
             _fromPlayer = fromPlayer;
             damage = dmg;
             speed = moveSpeed;
             _timer = lifeTime;
-            transform.forward = _dir;
+
+            Vector3 pos = transform.position;
+            transform.position = new Vector3(pos.x, pos.y, 0f);
         }
 
         private void Update()

@@ -3,20 +3,23 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// Three-quarter isometric follow camera inspired by Death's Door with screen-shake support.
-    /// Adjust offset and damping directly in the Inspector.
+    /// 2.5D side-scroller follow camera looking along +Z at the X-Y gameplay plane,
+    /// giving full 3D parallax depth to background cherry blossoms, lanterns, and pavilions.
     /// </summary>
     public class IsometricCamera : MonoBehaviour
     {
         public static IsometricCamera Instance { get; private set; }
 
-        [Header("Target & Isometric Framing")]
+        [Header("2.5D Side-Scroll Framing (Editable in Inspector)")]
         [SerializeField] private Transform target;
-        [SerializeField] private Vector3 offset = new Vector3(-13f, 17f, -13f);
-        [SerializeField] private float followSmooth = 8f;
+        [SerializeField] private Vector3 offset = new Vector3(1.5f, 3.4f, -15.5f);
+        [SerializeField] private float lookAheadX = 1.6f;
+        [SerializeField] private float followSmooth = 7.5f;
+        [SerializeField] private float lookTargetHeight = 1.3f;
 
         private float _shakeTimer;
         private float _shakeIntensity;
+        private float _currentLookOffsetX;
 
         private void Awake()
         {
@@ -43,7 +46,7 @@ namespace Arpeggio
         {
             if (target == null) return;
             transform.position = target.position + offset;
-            transform.LookAt(target.position + Vector3.up * 0.6f);
+            transform.LookAt(new Vector3(target.position.x, target.position.y + lookTargetHeight, 0f));
         }
 
         public void Shake(float intensity, float duration)
@@ -56,19 +59,26 @@ namespace Arpeggio
         {
             if (target == null) return;
 
-            Vector3 desired = target.position + offset;
+            float facingSign = target.forward.x >= 0f ? 1f : -1f;
+            _currentLookOffsetX = Mathf.Lerp(_currentLookOffsetX, facingSign * lookAheadX, Time.deltaTime * 4f);
+
+            Vector3 desired = new Vector3(target.position.x + _currentLookOffsetX, target.position.y + offset.y, offset.z);
             transform.position = Vector3.Lerp(transform.position, desired, Mathf.Clamp01(followSmooth * Time.deltaTime));
 
             if (_shakeTimer > 0f)
             {
                 _shakeTimer -= Time.deltaTime;
                 Vector3 jitter = Random.insideUnitSphere * _shakeIntensity;
-                jitter.y *= 0.4f;
+                jitter.z *= 0.25f;
                 transform.position += jitter;
                 if (_shakeTimer <= 0f) _shakeIntensity = 0f;
             }
 
-            transform.LookAt(target.position + Vector3.up * 0.6f);
+            Vector3 lookAtPos = new Vector3(
+                Mathf.Lerp(transform.position.x, target.position.x + _currentLookOffsetX * 0.5f, 0.7f),
+                target.position.y + lookTargetHeight,
+                0f);
+            transform.LookAt(lookAtPos);
         }
     }
 }

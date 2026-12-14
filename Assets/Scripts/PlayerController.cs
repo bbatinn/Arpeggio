@@ -4,9 +4,9 @@ using UnityEngine.InputSystem;
 namespace Arpeggio
 {
     /// <summary>
-    /// Isometric nimble cat controller using Unity 6 InputSystem.
-    /// Melee (Spirit Slash) refills Resonance Energy; active abilities (Wind Dash, Spirit Arc, Chord Smash) spend it.
-    /// All stats and costs are exposed in the Inspector for codeless playtest tuning.
+    /// 2.5D side-scroller nimble cat controller on the X-Y plane (Z = 0) using Unity 6 InputSystem.
+    /// Melee (Spirit Slash) refills Resonance Energy; Wind Dash, Spirit Arc, and Chord Smash spend it.
+    /// All stats and timings are exposed in the Inspector for codeless tuning.
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
@@ -17,38 +17,41 @@ namespace Arpeggio
         [SerializeField] private int startingEnergy = 2;
         [SerializeField] private float invulnerabilityDuration = 0.8f;
 
-        [Header("Movement & Aiming")]
-        [SerializeField] private float moveSpeed = 7.6f;
-        [SerializeField] private float rotationSpeed = 16f;
-        [SerializeField] private float gravity = -24f;
-        [SerializeField] private float fallThresholdY = -1.6f;
+        [Header("2.5D Movement & Jump")]
+        [SerializeField] private float moveSpeed = 8.4f;
+        [SerializeField] private float jumpVelocity = 11.8f;
+        [SerializeField] private float gravity = -28f;
+        [SerializeField] private float coyoteTime = 0.12f;
+        [SerializeField] private float jumpBufferTime = 0.12f;
+        [SerializeField] private float rotationSpeed = 18f;
+        [SerializeField] private float fallThresholdY = -4.2f;
 
-        [Header("Slot 1: Spirit Slash (LMB)")]
+        [Header("Slot 1: Spirit Slash (LMB / J)")]
         [SerializeField] private int slashDamage = 1;
-        [SerializeField] private float slashRange = 2.6f;
-        [SerializeField] private float slashRadius = 1.55f;
-        [SerializeField] private float slashCooldown = 0.34f;
+        [SerializeField] private float slashRange = 2.3f;
+        [SerializeField] private float slashRadius = 1.6f;
+        [SerializeField] private float slashCooldown = 0.32f;
 
-        [Header("Slot 2: Wind Dash (Space / Shift)")]
+        [Header("Slot 2: Wind Dash (LeftShift / K)")]
         [SerializeField] private int dashCost = 1;
-        [SerializeField] private float dashSpeed = 20f;
+        [SerializeField] private float dashSpeed = 24f;
         [SerializeField] private float dashDuration = 0.28f;
-        [SerializeField] private float dashCooldown = 1.5f;
+        [SerializeField] private float dashCooldown = 1.2f;
 
-        [Header("Slot 3: Spirit Arc (RMB)")]
+        [Header("Slot 3: Spirit Arc (RMB / L)")]
         [SerializeField] private int arcCost = 1;
         [SerializeField] private int arcDamage = 1;
-        [SerializeField] private float arcProjectileSpeed = 19f;
-        [SerializeField] private float arcCooldown = 0.42f;
+        [SerializeField] private float arcProjectileSpeed = 20f;
+        [SerializeField] private float arcCooldown = 0.38f;
 
         [Header("Slot 4: Chord Smash (Q)")]
         [SerializeField] private int smashCost = 2;
         [SerializeField] private int smashDamage = 2;
         [SerializeField] private float smashRadius = 3.8f;
-        [SerializeField] private float smashCooldown = 1.8f;
+        [SerializeField] private float smashCooldown = 1.6f;
 
         [Header("Spawn & Visuals")]
-        [SerializeField] private Vector3 courtyardSpawn = new Vector3(0f, 0.25f, 0f);
+        [SerializeField] private Vector3 courtyardSpawn = new Vector3(0f, 0.5f, 0f);
         [SerializeField] private Renderer[] bodyRenderers;
 
         public int LifeCells { get; private set; }
@@ -56,15 +59,14 @@ namespace Arpeggio
         public int EnergyCells { get; private set; }
         public int MaxEnergyCells => maxEnergyCells;
 
-        public float DashCooldownRemaining => Mathf.Max(0f, _dashCdTimer);
-        public float DashCooldownMax => dashCooldown;
-        public float SmashCooldownRemaining => Mathf.Max(0f, _smashCdTimer);
-        public float SmashCooldownMax => smashCooldown;
-
         private CharacterController _cc;
         private Camera _cam;
         private Vector3 _lastSafePos;
         private float _verticalVel;
+        private float _coyoteTimer;
+        private float _jumpBufferTimer;
+        private float _facingSign = 1f;
+
         private float _invulnTimer;
         private float _slashCdTimer;
         private float _dashCdTimer;
@@ -73,7 +75,6 @@ namespace Arpeggio
 
         private bool _isDashing;
         private float _dashTimer;
-        private Vector3 _dashDir;
 
         private IInteractable _nearbyInteractable;
 
@@ -91,14 +92,14 @@ namespace Arpeggio
             if (bodyRenderers == null || bodyRenderers.Length == 0)
                 bodyRenderers = GetComponentsInChildren<Renderer>();
 
+            transform.rotation = Quaternion.Euler(0f, 90f, 0f);
             GameManager.Instance?.NotifyStateChanged();
         }
 
         private void Update()
         {
             TickTimers();
-            HandleAim();
-            HandleMovement();
+            HandleMovementAndJump();
             HandleCombatInputs();
             HandleInteractionInputs();
             CheckGapFall();
@@ -112,8 +113,9 @@ namespace Arpeggio
             if (_dashCdTimer > 0f) _dashCdTimer -= dt;
             if (_arcCdTimer > 0f) _arcCdTimer -= dt;
             if (_smashCdTimer > 0f) _smashCdTimer -= dt;
+            if (_coyoteTimer > 0f) _coyoteTimer -= dt;
+            if (_jumpBufferTimer > 0f) _jumpBufferTimer -= dt;
 
-            // Subtle flash during invulnerability
             if (bodyRenderers != null)
             {
                 bool visible = _invulnTimer <= 0f || Mathf.FloorToInt(_invulnTimer * 18f) % 2 == 0;
@@ -124,77 +126,72 @@ namespace Arpeggio
             }
         }
 
-        private void HandleAim()
+        private void HandleMovementAndJump()
         {
-            if (_isDashing) return;
-            if (_cam == null) _cam = Camera.main;
-            var mouse = Mouse.current;
-            if (_cam == null || mouse == null) return;
+            var kb = Keyboard.current;
 
-            Ray ray = _cam.ScreenPointToRay(mouse.position.ReadValue());
-            Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
-            if (groundPlane.Raycast(ray, out float enter))
+            if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame))
             {
-                Vector3 hitPoint = ray.GetPoint(enter);
-                Vector3 lookDir = hitPoint - transform.position;
-                lookDir.y = 0f;
-                if (lookDir.sqrMagnitude > 0.01f)
-                {
-                    Quaternion targetRot = Quaternion.LookRotation(lookDir.normalized);
-                    transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, rotationSpeed * Time.deltaTime);
-                }
+                _jumpBufferTimer = jumpBufferTime;
             }
-        }
 
-        private void HandleMovement()
-        {
             if (_isDashing)
             {
                 _dashTimer -= Time.deltaTime;
-                _cc.Move(_dashDir * (dashSpeed * Time.deltaTime));
-                if (_dashTimer <= 0f)
-                {
-                    _isDashing = false;
-                }
+                _cc.Move(new Vector3(_facingSign * dashSpeed, 0f, 0f) * Time.deltaTime);
+                LockZPlane();
+                if (_dashTimer <= 0f) _isDashing = false;
                 return;
             }
 
-            Vector2 moveInput = Vector2.zero;
-            var kb = Keyboard.current;
+            float moveX = 0f;
             if (kb != null)
             {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) moveInput.y += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) moveInput.y -= 1f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) moveInput.x += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) moveInput.x -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) moveX += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) moveX -= 1f;
             }
 
-            // Camera-relative isometric directions (yaw ~45 deg)
-            if (_cam == null) _cam = Camera.main;
-            Vector3 camFwd = _cam != null ? _cam.transform.forward : new Vector3(1f, 0f, 1f);
-            Vector3 camRight = _cam != null ? _cam.transform.right : new Vector3(1f, 0f, -1f);
-            camFwd.y = 0f;
-            camRight.y = 0f;
-            camFwd.Normalize();
-            camRight.Normalize();
+            if (Mathf.Abs(moveX) > 0.01f)
+            {
+                _facingSign = Mathf.Sign(moveX);
+            }
 
-            Vector3 desired = (camFwd * moveInput.y + camRight * moveInput.x);
-            if (desired.sqrMagnitude > 1f) desired.Normalize();
+            Quaternion desiredRot = Quaternion.Euler(0f, _facingSign > 0f ? 90f : -90f, 0f);
+            transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, rotationSpeed * Time.deltaTime);
 
             if (_cc.isGrounded)
             {
-                _verticalVel = -2f;
-                // Record safe ledge spot only when solidly standing on floor
+                if (_verticalVel < 0f) _verticalVel = -2f;
+                _coyoteTimer = coyoteTime;
                 if (transform.position.y > -0.25f)
-                    _lastSafePos = transform.position;
+                    _lastSafePos = new Vector3(transform.position.x, transform.position.y, 0f);
             }
             else
             {
                 _verticalVel += gravity * Time.deltaTime;
             }
 
-            Vector3 velocity = desired * moveSpeed + Vector3.up * _verticalVel;
+            if (_jumpBufferTimer > 0f && _coyoteTimer > 0f)
+            {
+                _verticalVel = jumpVelocity;
+                _jumpBufferTimer = 0f;
+                _coyoteTimer = 0f;
+            }
+
+            Vector3 velocity = new Vector3(moveX * moveSpeed, _verticalVel, 0f);
             _cc.Move(velocity * Time.deltaTime);
+            LockZPlane();
+        }
+
+        private void LockZPlane()
+        {
+            Vector3 p = transform.position;
+            if (Mathf.Abs(p.z) > 0.001f)
+            {
+                _cc.enabled = false;
+                transform.position = new Vector3(p.x, p.y, 0f);
+                _cc.enabled = true;
+            }
         }
 
         private void HandleCombatInputs()
@@ -203,49 +200,40 @@ namespace Arpeggio
             var kb = Keyboard.current;
             var gm = GameManager.Instance;
 
-            // Slot 1: Spirit Slash (Left Click)
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame && _slashCdTimer <= 0f)
+            // Slot 1: Spirit Slash (LMB or J)
+            bool slashPressed = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && kb.jKey.wasPressedThisFrame);
+            if (slashPressed && _slashCdTimer <= 0f)
             {
                 PerformSpiritSlash();
             }
 
-            // Slot 2: Wind Dash (Space / LeftShift)
-            if (kb != null && (kb.spaceKey.wasPressedThisFrame || kb.leftShiftKey.wasPressedThisFrame))
+            // Slot 2: Wind Dash (LeftShift or K)
+            bool dashPressed = kb != null && (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame);
+            if (dashPressed)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.WindDash))
-                {
-                    gm.ShowToast("Wind Dash locked — visit the Spring Garden Shrine!", 2.2f);
-                }
+                    gm.ShowToast("Wind Dash locked — attune the Spring Garden Shrine!", 2.2f);
                 else if (_dashCdTimer <= 0f)
-                {
                     TryWindDash();
-                }
             }
 
-            // Slot 3: Spirit Arc (Right Click)
-            if (mouse != null && mouse.rightButton.wasPressedThisFrame)
+            // Slot 3: Spirit Arc (RMB or L)
+            bool arcPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (kb != null && kb.lKey.wasPressedThisFrame);
+            if (arcPressed)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.SpiritArc))
-                {
                     gm.ShowToast("Spirit Arc locked — cross the Summer Bridge to unlock!", 2.2f);
-                }
                 else if (_arcCdTimer <= 0f)
-                {
                     TrySpiritArc();
-                }
             }
 
             // Slot 4: Chord Smash (Q)
             if (kb != null && kb.qKey.wasPressedThisFrame)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.ChordSmash))
-                {
                     gm.ShowToast("Chord Smash locked — find the Autumn Lanterns Shrine!", 2.2f);
-                }
                 else if (_smashCdTimer <= 0f)
-                {
                     TryChordSmash();
-                }
             }
         }
 
@@ -259,7 +247,6 @@ namespace Arpeggio
                 _nearbyInteractable.Interact(this);
             }
 
-            // Direct 1-4 keys for Resonance Altar when standing near it
             if (_nearbyInteractable is ResonanceAltar altar)
             {
                 if (kb.digit1Key.wasPressedThisFrame) altar.PlayNoteInput(NoteId.Do, this);
@@ -274,7 +261,7 @@ namespace Arpeggio
             _slashCdTimer = slashCooldown;
             SeasonalMusicManager.Instance?.PlaySlash();
 
-            Vector3 center = transform.position + transform.forward * (slashRange * 0.65f) + Vector3.up * 0.6f;
+            Vector3 center = transform.position + new Vector3(_facingSign * (slashRange * 0.65f), 0.75f, 0f);
             SpawnRingEffect(center, slashRadius, new Color(0.45f, 0.9f, 1f, 0.85f), 0.16f);
 
             bool hitAny = false;
@@ -283,20 +270,15 @@ namespace Arpeggio
             {
                 if (hits[i].TryGetComponent<EnemyController>(out var enemy))
                 {
-                    if (enemy.TakeDamage(slashDamage, isHeavySmash: false))
-                        hitAny = true;
+                    if (enemy.TakeDamage(slashDamage, isHeavySmash: false)) hitAny = true;
                 }
                 else if (hits[i].TryGetComponent<BossController>(out var boss))
                 {
-                    if (boss.TakeDamage(slashDamage, isHeavySmash: false))
-                        hitAny = true;
+                    if (boss.TakeDamage(slashDamage, isHeavySmash: false)) hitAny = true;
                 }
             }
 
-            if (hitAny)
-            {
-                GainEnergy(1);
-            }
+            if (hitAny) GainEnergy(1);
         }
 
         private void TryWindDash()
@@ -310,16 +292,31 @@ namespace Arpeggio
             _dashCdTimer = dashCooldown;
             _isDashing = true;
             _dashTimer = dashDuration;
-            _invulnTimer = Mathf.Max(_invulnTimer, dashDuration + 0.1f);
+            _invulnTimer = Mathf.Max(_invulnTimer, dashDuration + 0.12f);
             _verticalVel = 0f;
 
-            _dashDir = transform.forward;
-            _dashDir.y = 0f;
-            if (_dashDir.sqrMagnitude < 0.01f) _dashDir = Vector3.forward;
-            _dashDir.Normalize();
-
             SeasonalMusicManager.Instance?.PlayDash();
-            SpawnRingEffect(transform.position + Vector3.up * 0.4f, 1.3f, new Color(0.55f, 1f, 0.85f), 0.24f);
+            SpawnRingEffect(transform.position + Vector3.up * 0.6f, 1.3f, new Color(0.55f, 1f, 0.85f), 0.24f);
+        }
+
+        private Vector3 Get25DAimDirection()
+        {
+            if (_cam == null) _cam = Camera.main;
+            var mouse = Mouse.current;
+            if (_cam != null && mouse != null)
+            {
+                Ray ray = _cam.ScreenPointToRay(mouse.position.ReadValue());
+                Plane xyPlane = new Plane(Vector3.forward, Vector3.zero);
+                if (xyPlane.Raycast(ray, out float enter))
+                {
+                    Vector3 target = ray.GetPoint(enter);
+                    Vector3 origin = transform.position + Vector3.up * 0.8f;
+                    Vector3 dir = target - origin;
+                    dir.z = 0f;
+                    if (dir.sqrMagnitude > 0.04f) return dir.normalized;
+                }
+            }
+            return new Vector3(_facingSign, 0f, 0f);
         }
 
         private void TrySpiritArc()
@@ -333,9 +330,10 @@ namespace Arpeggio
             _arcCdTimer = arcCooldown;
             SeasonalMusicManager.Instance?.PlaySpiritArc();
 
+            Vector3 aimDir = Get25DAimDirection();
             var boltGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             boltGo.name = "SpiritArcBolt";
-            boltGo.transform.position = transform.position + Vector3.up * 0.75f + transform.forward * 0.8f;
+            boltGo.transform.position = transform.position + Vector3.up * 0.85f + aimDir * 0.85f;
             boltGo.transform.localScale = Vector3.one * 0.42f;
 
             var col = boltGo.GetComponent<Collider>();
@@ -353,7 +351,7 @@ namespace Arpeggio
             }
 
             var proj = boltGo.AddComponent<Projectile>();
-            proj.Launch(transform.forward, true, arcDamage, arcProjectileSpeed);
+            proj.Launch(aimDir, true, arcDamage, arcProjectileSpeed);
         }
 
         private void TryChordSmash()
@@ -368,7 +366,7 @@ namespace Arpeggio
             SeasonalMusicManager.Instance?.PlayChordSmash();
             IsometricCamera.Instance?.Shake(0.28f, 0.22f);
 
-            SpawnRingEffect(transform.position + Vector3.up * 0.2f, smashRadius, new Color(1f, 0.84f, 0.25f), 0.35f);
+            SpawnRingEffect(transform.position + Vector3.up * 0.4f, smashRadius, new Color(1f, 0.84f, 0.25f), 0.35f);
 
             Collider[] hits = Physics.OverlapSphere(transform.position, smashRadius);
             for (int i = 0; i < hits.Length; i++)
@@ -387,8 +385,8 @@ namespace Arpeggio
                 TakeDamage(1, bypassInvuln: true);
                 if (LifeCells > 0)
                 {
-                    TeleportTo(_lastSafePos + Vector3.up * 0.2f);
-                    GameManager.Instance?.ShowToast("Fell into the bridge chasm! Use Wind Dash [Space] to cross.", 2.8f);
+                    TeleportTo(_lastSafePos + Vector3.up * 0.35f);
+                    GameManager.Instance?.ShowToast("Fell into the chasm! Jump [Space] + Wind Dash [Shift] to cross.", 2.8f);
                 }
             }
         }
@@ -396,7 +394,7 @@ namespace Arpeggio
         public void TeleportTo(Vector3 pos)
         {
             _cc.enabled = false;
-            transform.position = pos;
+            transform.position = new Vector3(pos.x, pos.y, 0f);
             _verticalVel = 0f;
             _isDashing = false;
             _cc.enabled = true;
@@ -459,10 +457,10 @@ namespace Arpeggio
 
         private static void SpawnRingEffect(Vector3 pos, float targetRadius, Color color, float life)
         {
-            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             ring.name = "VfxRing";
-            ring.transform.position = pos;
-            ring.transform.localScale = new Vector3(0.3f, 0.04f, 0.3f);
+            ring.transform.position = new Vector3(pos.x, pos.y, 0f);
+            ring.transform.localScale = new Vector3(0.3f, 0.3f, 0.15f);
 
             var col = ring.GetComponent<Collider>();
             if (col != null) Destroy(col);
@@ -479,7 +477,7 @@ namespace Arpeggio
             }
 
             var fx = ring.AddComponent<ExpandingRingVfx>();
-            fx.Init(targetRadius * 2f, life);
+            fx.Init(targetRadius * 1.8f, life);
         }
     }
 
@@ -505,7 +503,7 @@ namespace Arpeggio
             _elapsed += Time.deltaTime;
             float t = Mathf.Clamp01(_elapsed / Mathf.Max(0.01f, _life));
             float d = Mathf.Lerp(0.3f, _targetDiameter, t);
-            transform.localScale = new Vector3(d, 0.03f, d);
+            transform.localScale = new Vector3(d, d, 0.18f);
             if (_elapsed >= _life) Destroy(gameObject);
         }
     }
