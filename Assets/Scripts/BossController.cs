@@ -1,0 +1,237 @@
+using UnityEngine;
+
+namespace Arpeggio
+{
+    /// <summary>
+    /// Guardian of Silence Boss (12 HP): cycles through 3-Orb Radial Burst, Area Slam, and Silence Shield
+    /// (broken by Chord Smash [Q]). Defeating it activates the Resonance Altar.
+    /// </summary>
+    public class BossController : MonoBehaviour
+    {
+        [Header("Boss Tuning (Editable in Inspector)")]
+        [SerializeField] private string bossTitle = "Guardian of Silence";
+        [SerializeField] private int maxHp = 12;
+        [SerializeField] private float moveSpeed = 2.6f;
+        [SerializeField] private float attackInterval = 2.4f;
+        [SerializeField] private float slamRadius = 4.2f;
+
+        [Header("Visual References")]
+        [SerializeField] private Renderer bodyRenderer;
+        [SerializeField] private GameObject shieldDome;
+
+        public int CurrentHp { get; private set; }
+        public int MaxHp => maxHp;
+        public bool IsActive { get; private set; }
+        public bool IsDead { get; private set; }
+        public bool HasShield { get; private set; }
+        public string BossTitle => bossTitle;
+
+        private Transform _player;
+        private Color _baseColor;
+        private float _stateTimer = 1.6f;
+        private float _telegraphTimer;
+        private int _patternIndex;
+        private bool _telegraphing;
+        private float _flashTimer;
+
+        public void Configure(Renderer body, GameObject shield)
+        {
+            bodyRenderer = body;
+            shieldDome = shield;
+        }
+
+        private void Start()
+        {
+            CurrentHp = maxHp;
+            if (shieldDome != null) shieldDome.SetActive(false);
+
+            var pc = FindFirstObjectByType<PlayerController>();
+            if (pc != null) _player = pc.transform;
+
+            if (bodyRenderer != null && bodyRenderer.material != null)
+                _baseColor = bodyRenderer.material.color;
+        }
+
+        public void ActivateEncounter()
+        {
+            if (IsDead || IsActive) return;
+            IsActive = true;
+            _stateTimer = 1.2f;
+            GameManager.Instance?.ShowToast($"{bossTitle} awakens! Defeat it to reach the Resonance Altar.", 3.5f);
+            GameManager.Instance?.NotifyStateChanged();
+        }
+
+        private void Update()
+        {
+            if (!IsActive || IsDead || _player == null) return;
+
+            if (_flashTimer > 0f)
+            {
+                _flashTimer -= Time.deltaTime;
+                if (_flashTimer <= 0f && !_telegraphing) SetColor(_baseColor);
+            }
+
+            Vector3 toPlayer = _player.position - transform.position;
+            toPlayer.y = 0f;
+            float dist = toPlayer.magnitude;
+            if (toPlayer.sqrMagnitude > 0.01f)
+                transform.forward = Vector3.Slerp(transform.forward, toPlayer.normalized, 6f * Time.deltaTime);
+
+            if (_telegraphing)
+            {
+                _telegraphTimer -= Time.deltaTime;
+                SetColor(new Color(0.95f, 0.25f, 0.85f));
+                if (_telegraphTimer <= 0f)
+                {
+                    _telegraphing = false;
+                    SetColor(_baseColor);
+                    ExecuteCurrentPattern(toPlayer.normalized);
+                    _patternIndex = (_patternIndex + 1) % 3;
+                    _stateTimer = attackInterval;
+                }
+                return;
+            }
+
+            if (dist > 3.2f)
+            {
+                Vector3 next = transform.position + toPlayer.normalized * (moveSpeed * Time.deltaTime);
+                next.y = transform.position.y;
+                transform.position = next;
+            }
+
+            _stateTimer -= Time.deltaTime;
+            if (_stateTimer <= 0f)
+            {
+                _telegraphing = true;
+                _telegraphTimer = 0.85f;
+            }
+        }
+
+        private void ExecuteCurrentPattern(Vector3 dirToPlayer)
+        {
+            if (_patternIndex == 0)
+            {
+                // 3-Orb Radial Burst
+                for (int i = -1; i <= 1; i++)
+                {
+                    Vector3 d = Quaternion.Euler(0f, i * 24f, 0f) * dirToPlayer;
+                    SpawnBossOrb(d);
+                }
+            }
+            else if (_patternIndex == 1)
+            {
+                // Ground Slam
+                IsometricCamera.Instance?.Shake(0.25f, 0.2f);
+                SpawnBossSlamRing();
+                if (_player != null && Vector3.Distance(transform.position, _player.position) <= slamRadius)
+                {
+                    if (_player.TryGetComponent<PlayerController>(out var pc))
+                        pc.TakeDamage(1);
+                }
+            }
+            else
+            {
+                // Silence Shield + 5-Orb Ring
+                if (!HasShield && CurrentHp <= maxHp * 0.75f)
+                {
+                    HasShield = true;
+                    if (shieldDome != null) shieldDome.SetActive(true);
+                    GameManager.Instance?.ShowToast("Boss raised a Silence Shield! Break it with Chord Smash [Q]!", 2.5f);
+                }
+                for (int i = 0; i < 5; i++)
+                {
+                    Vector3 d = Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward;
+                    SpawnBossOrb(d);
+                }
+            }
+        }
+
+        private void SpawnBossOrb(Vector3 dir)
+        {
+            var orb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            orb.name = "BossSilenceOrb";
+            orb.transform.position = transform.position + Vector3.up * 0.9f + dir * 1.1f;
+            orb.transform.localScale = Vector3.one * 0.55f;
+
+            var col = orb.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            var rend = orb.GetComponent<Renderer>();
+            if (rend != null && rend.material != null)
+            {
+                rend.material.color = new Color(0.65f, 0.15f, 0.95f);
+                if (rend.material.HasProperty("_EmissionColor"))
+                {
+                    rend.material.EnableKeyword("_EMISSION");
+                    rend.material.SetColor("_EmissionColor", new Color(0.65f, 0.15f, 0.95f) * 2.0f);
+                }
+            }
+
+            var proj = orb.AddComponent<Projectile>();
+            proj.Launch(dir, false, 1, 9.5f);
+        }
+
+        private void SpawnBossSlamRing()
+        {
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            ring.name = "BossSlamRing";
+            ring.transform.position = transform.position + Vector3.up * 0.15f;
+            ring.transform.localScale = new Vector3(0.5f, 0.04f, 0.5f);
+
+            var col = ring.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            var rend = ring.GetComponent<Renderer>();
+            if (rend != null && rend.material != null)
+                rend.material.color = new Color(0.75f, 0.2f, 0.95f);
+
+            var fx = ring.AddComponent<ExpandingRingVfx>();
+            fx.Init(slamRadius * 2f, 0.35f);
+        }
+
+        public bool TakeDamage(int amount, bool isHeavySmash)
+        {
+            if (IsDead) return false;
+
+            if (HasShield)
+            {
+                if (isHeavySmash)
+                {
+                    HasShield = false;
+                    if (shieldDome != null) shieldDome.SetActive(false);
+                    SeasonalMusicManager.Instance?.PlayShieldBreak();
+                    GameManager.Instance?.ShowToast("Boss Silence Shield shattered!", 2.0f);
+                    GameManager.Instance?.NotifyStateChanged();
+                }
+                else
+                {
+                    SeasonalMusicManager.Instance?.PlayDissonance();
+                    GameManager.Instance?.ShowToast("Boss is Shielded! Use Chord Smash [Q].", 1.8f);
+                    return false;
+                }
+            }
+
+            CurrentHp = Mathf.Max(0, CurrentHp - amount);
+            _flashTimer = 0.12f;
+            SetColor(Color.white);
+            SeasonalMusicManager.Instance?.PlayEnemyHit();
+            GameManager.Instance?.NotifyStateChanged();
+
+            if (CurrentHp <= 0)
+            {
+                IsDead = true;
+                IsActive = false;
+                GameManager.Instance?.HandleBossDefeated();
+                gameObject.SetActive(false);
+            }
+
+            return true;
+        }
+
+        private void SetColor(Color c)
+        {
+            if (bodyRenderer != null && bodyRenderer.material != null)
+                bodyRenderer.material.color = c;
+        }
+    }
+}
