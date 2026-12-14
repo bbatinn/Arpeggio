@@ -12,6 +12,7 @@ namespace Arpeggio
 
         [Header("2.5D Side-Scroll Framing (Editable in Inspector)")]
         [SerializeField] private Transform target;
+        [SerializeField] private Transform skyBackdrop;
         [SerializeField] private Vector3 offset = new Vector3(1.5f, 3.4f, -15.5f);
         [SerializeField] private float lookAheadX = 1.6f;
         [SerializeField] private float followSmooth = 7.5f;
@@ -36,9 +37,10 @@ namespace Arpeggio
             SnapToTarget();
         }
 
-        public void SetTarget(Transform t)
+        public void SetTarget(Transform t, Transform backdrop = null)
         {
             target = t;
+            if (backdrop != null) skyBackdrop = backdrop;
             SnapToTarget();
         }
 
@@ -47,6 +49,7 @@ namespace Arpeggio
             if (target == null) return;
             transform.position = target.position + offset;
             transform.LookAt(new Vector3(target.position.x, target.position.y + lookTargetHeight, 0f));
+            SyncBackdrop();
         }
 
         public void Shake(float intensity, float duration)
@@ -79,6 +82,15 @@ namespace Arpeggio
                 target.position.y + lookTargetHeight,
                 0f);
             transform.LookAt(lookAtPos);
+            SyncBackdrop();
+        }
+
+        private void SyncBackdrop()
+        {
+            if (skyBackdrop != null)
+            {
+                skyBackdrop.position = new Vector3(transform.position.x, transform.position.y + 4f, 32f);
+            }
         }
     }
 }
