@@ -3,6 +3,7 @@ using System.IO;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Events;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.Rendering;
@@ -12,10 +13,9 @@ using UnityEngine.UI;
 namespace Arpeggio.Editor
 {
     /// <summary>
-    /// Builds the stylized 2.5D "Arpeggio: Four Seasons" MainPrototype scene with procedural painterly
-    /// textures, URP Post-Processing (ACES, Bloom, Vignette, ColorAdjustments, WhiteBalance),
-    /// Trilight ambient lighting, grounded platforms, Torii arches, layered parallax domes,
-    /// animated Cat hero, expressive Enemies/Boss, and crisp Ori-inspired HUD.
+    /// Builds the showcase 2.5D "Arpeggio: Four Seasons" demo scene using custom URP stylized shaders,
+    /// procedural 3D meshes, multi-layer parallax mountains & foreground silhouettes, combat juice,
+    /// floating enemy HP bars, and a full Title / Controls / Pause / Victory demo shell.
     /// </summary>
     public static class ArpeggioSceneBuilder
     {
@@ -33,12 +33,13 @@ namespace Arpeggio.Editor
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
-            // 1. Procedural Painterly Textures & URP Materials
+            // 1. Procedural Textures, 3D Meshes & Custom URP Shader Materials
             var textures = CreateProceduralTextures();
+            var meshes = ArpeggioMeshFactory.CreateOrLoadAllMeshes();
             var mats = CreateMaterials(textures);
-            ConfigurePaletteSkybox(mats);
+            ConfigurePaletteSkybox();
 
-            // 2. Lighting, Post-Processing Volume, Sky Backdrop & 2.5D Camera
+            // 2. Lighting, Post-Processing Volume, Animated Sky Backdrop & 2.5D Camera
             var dirLight = CreateDirectionalLight();
             CreateGlobalPostProcessVolume();
             var skyBackdrop = CreateSkyBackdrop(mats["skyBackdrop"]);
@@ -49,6 +50,7 @@ namespace Arpeggio.Editor
             var gm = managersRoot.AddComponent<GameManager>();
             managersRoot.AddComponent<SeasonalMusicManager>();
             var atmo = managersRoot.AddComponent<SeasonAtmosphereManager>();
+            var feel = managersRoot.AddComponent<GameFeelManager>();
 
             // 4. 2.5D Four Seasons World (Left -> Right along +X, Z = 0 lane)
             var worldRoot = new GameObject("SanctuaryWorld_25D");
@@ -62,10 +64,12 @@ namespace Arpeggio.Editor
                 new Vector3(1f, 3.5f, 0f), new Vector3(20f, 8f, 5f), courtyardParent.transform);
             BuildLantern(new Vector3(-5f, 0f, -1.8f), mats["stone"], mats["lanternWarm"], courtyardParent.transform, true);
             BuildLantern(new Vector3(7f, 0f, 1.9f), mats["stone"], mats["lanternWarm"], courtyardParent.transform, true);
-            BuildStylizedTree(new Vector3(-4.5f, 0f, 4.8f), 1.15f, mats["trunk"], mats["cherryBlossom"], courtyardParent.transform);
-            BuildStylizedTree(new Vector3(5.5f, 0f, 7.2f), 1.3f, mats["trunk"], mats["cherryBlossom"], courtyardParent.transform);
-            BuildParallaxDome("BgDome_Courtyard", new Vector3(1f, -1.5f, 17f), new Vector3(30f, 15f, 8f), mats["bgSpring"], courtyardParent.transform);
-            BuildToriiGate(new Vector3(12f, 0f, 0f), mats["toriiWood"], mats["stone"], courtyardParent.transform);
+            BuildStylizedTree(new Vector3(-4.5f, 0f, 4.8f), 1.15f, mats["trunk"], mats["cherryBlossom"], meshes["blossom"], courtyardParent.transform);
+            BuildStylizedTree(new Vector3(5.5f, 0f, 7.2f), 1.3f, mats["trunk"], mats["cherryBlossom"], meshes["blossom"], courtyardParent.transform);
+            BuildParallaxMountain("Mtn_Courtyard_Near", new Vector3(1f, -0.5f, 16f), Vector3.one, mats["bgSpring"], meshes["mountain"], courtyardParent.transform);
+            BuildParallaxMountain("Mtn_Courtyard_Far", new Vector3(4f, 0.5f, 24f), new Vector3(1.3f, 1.35f, 1f), mats["bgFar"], meshes["mountain"], courtyardParent.transform);
+            BuildForegroundSilhouette("Fg_Branch_Courtyard", new Vector3(-6.5f, 4.6f, -3.1f), new Vector3(3.4f, 0.55f, 0.4f), mats["fgSilhouette"], courtyardParent.transform);
+            BuildToriiGate(new Vector3(12f, 0f, 0f), mats["toriiWood"], mats["stone"], meshes["arch"], courtyardParent.transform);
 
             // --- Zone 1: Spring Garden / La Primavera (x: 12..44) ---
             var springParent = new GameObject("01_Zone1_Garden_Spring");
@@ -76,18 +80,19 @@ namespace Arpeggio.Editor
             CreateZoneTrigger("Trigger_Spring", "Zone1_Garden", "Spring Garden (La Primavera)", SeasonType.Spring, false,
                 new Vector3(28f, 3.5f, 0f), new Vector3(31f, 9f, 5f), springParent.transform);
 
-            BuildStylizedTree(new Vector3(16.5f, 0f, 4.4f), 1.25f, mats["trunk"], mats["cherryBlossom"], springParent.transform);
-            BuildStylizedTree(new Vector3(26f, 0f, 6.8f), 1.45f, mats["trunk"], mats["cherryBlossom"], springParent.transform);
-            BuildStylizedTree(new Vector3(36.5f, 0f, 4.8f), 1.2f, mats["trunk"], mats["cherryBlossom"], springParent.transform);
+            BuildStylizedTree(new Vector3(16.5f, 0f, 4.4f), 1.25f, mats["trunk"], mats["cherryBlossom"], meshes["blossom"], springParent.transform);
+            BuildStylizedTree(new Vector3(26f, 0f, 6.8f), 1.45f, mats["trunk"], mats["cherryBlossom"], meshes["blossom"], springParent.transform);
+            BuildStylizedTree(new Vector3(36.5f, 0f, 4.8f), 1.2f, mats["trunk"], mats["cherryBlossom"], meshes["blossom"], springParent.transform);
             BuildLantern(new Vector3(14f, 0f, -1.9f), mats["stone"], mats["lanternWarm"], springParent.transform, true);
-            BuildParallaxDome("BgDome_Spring_1", new Vector3(23f, -1.2f, 16f), new Vector3(26f, 15f, 7f), mats["bgSpring"], springParent.transform);
-            BuildParallaxDome("BgDome_Spring_2", new Vector3(37f, -0.8f, 20f), new Vector3(30f, 18f, 8f), mats["bgSpring"], springParent.transform);
-            BuildToriiGate(new Vector3(44f, 0f, 0f), mats["toriiWood"], mats["stone"], springParent.transform);
+            BuildParallaxMountain("Mtn_Spring_Near", new Vector3(28f, -0.5f, 16f), Vector3.one * 1.05f, mats["bgSpring"], meshes["mountain"], springParent.transform);
+            BuildParallaxMountain("Mtn_Spring_Far", new Vector3(32f, 0.5f, 24f), new Vector3(1.35f, 1.4f, 1f), mats["bgFar"], meshes["mountain"], springParent.transform);
+            BuildForegroundSilhouette("Fg_Branch_Spring", new Vector3(29f, 5.2f, -3.1f), new Vector3(4.0f, 0.5f, 0.4f), mats["fgSilhouette"], springParent.transform);
+            BuildToriiGate(new Vector3(44f, 0f, 0f), mats["toriiWood"], mats["stone"], meshes["arch"], springParent.transform);
 
-            CreateAbilityShrine("Shrine_WindDash", new Vector3(22.5f, 0f, 0f), AbilityType.WindDash, mats["stone"], mats["shrineCyan"], springParent.transform);
+            CreateAbilityShrine("Shrine_WindDash", new Vector3(22.5f, 0f, 0f), AbilityType.WindDash, mats["stone"], mats["shrineCyan"], meshes["crystal"], springParent.transform);
             CreateMusicalNote("Note_Do_Spring", new Vector3(38f, 3.7f, 0f), NoteId.Do, SeasonType.Spring, mats["goldNote"], springParent.transform);
-            CreateEnemy("ShadowWisp_Spring_1", EnemyArchetype.ShadowWisp, new Vector3(27f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], 3.5f, springParent.transform);
-            CreateEnemy("ShadowWisp_Spring_2", EnemyArchetype.ShadowWisp, new Vector3(39f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], 3.5f, springParent.transform);
+            CreateEnemy("ShadowWisp_Spring_1", EnemyArchetype.ShadowWisp, new Vector3(27f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, springParent.transform);
+            CreateEnemy("ShadowWisp_Spring_2", EnemyArchetype.ShadowWisp, new Vector3(39f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, springParent.transform);
             var springFx = CreateSeasonParticles("Particles_SpringPetals", new Vector3(28f, 7.5f, 0f), new Vector3(32f, 1f, 8f), new Color(1f, 0.72f, 0.85f), mats["particle"], springParent.transform);
 
             // --- Zone 2: Summer Bridge / L'Estate (x: 44..80, 7.2u chasm x: 52..59.2) ---
@@ -96,7 +101,8 @@ namespace Arpeggio.Editor
             BuildGroundedPlatform("Summer_Bridge_West", new Vector3(48f, 0f, 0f), 8f, 4.4f, 6.5f, mats["summerStone"], mats["stoneFoundation"], summerParent.transform);
             BuildBridgePier(new Vector3(51.4f, -3.5f, 0f), mats["stoneFoundation"], summerParent.transform);
             BuildBridgePier(new Vector3(59.8f, -3.5f, 0f), mats["stoneFoundation"], summerParent.transform);
-            CreateWaterStream("Summer_Stream", new Vector3(55.6f, -3.6f, 1f), new Vector3(14f, 0.4f, 12f), mats["waterStream"], summerParent.transform);
+            CreateWaterStream("Summer_Stream", new Vector3(55.6f, -3.2f, 0.8f), new Vector3(14f, 0.4f, 12f), mats["waterStream"], summerParent.transform);
+            BuildArchSupport(new Vector3(55.6f, -3.2f, 2.2f), mats["stoneFoundation"], meshes["arch"], summerParent.transform);
 
             BuildGroundedPlatform("Summer_Bridge_East", new Vector3(69.6f, 0f, 0f), 20.8f, 4.4f, 6.5f, mats["summerSand"], mats["stoneFoundation"], summerParent.transform);
             BuildFloatingLedge("Summer_Ledge_Note", new Vector3(76f, 2.2f, 0f), 5.8f, 3.6f, mats["summerStone"], mats["stone"], summerParent.transform);
@@ -105,13 +111,14 @@ namespace Arpeggio.Editor
 
             BuildLantern(new Vector3(51f, 0f, 1.8f), mats["stone"], mats["lanternWarm"], summerParent.transform, true);
             BuildLantern(new Vector3(60.2f, 0f, 1.8f), mats["stone"], mats["lanternWarm"], summerParent.transform, true);
-            BuildParallaxDome("BgDome_Summer", new Vector3(63f, -1.0f, 17f), new Vector3(38f, 17f, 8f), mats["bgSummer"], summerParent.transform);
-            BuildToriiGate(new Vector3(80f, 0f, 0f), mats["toriiWood"], mats["stone"], summerParent.transform);
+            BuildParallaxMountain("Mtn_Summer_Near", new Vector3(63f, -0.5f, 16f), Vector3.one * 1.1f, mats["bgSummer"], meshes["mountain"], summerParent.transform);
+            BuildParallaxMountain("Mtn_Summer_Far", new Vector3(66f, 0.6f, 24f), new Vector3(1.35f, 1.45f, 1f), mats["bgFar"], meshes["mountain"], summerParent.transform);
+            BuildToriiGate(new Vector3(80f, 0f, 0f), mats["toriiWood"], mats["stone"], meshes["arch"], summerParent.transform);
 
-            CreateAbilityShrine("Shrine_SpiritArc", new Vector3(64f, 0f, 0f), AbilityType.SpiritArc, mats["stone"], mats["shrineCyan"], summerParent.transform);
+            CreateAbilityShrine("Shrine_SpiritArc", new Vector3(64f, 0f, 0f), AbilityType.SpiritArc, mats["stone"], mats["shrineCyan"], meshes["crystal"], summerParent.transform);
             CreateMusicalNote("Note_Mi_Summer", new Vector3(76f, 3.5f, 0f), NoteId.Mi, SeasonType.Summer, mats["goldNote"], summerParent.transform);
-            CreateEnemy("DissonantCaster_Summer_1", EnemyArchetype.DissonantCaster, new Vector3(69f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], 3.5f, summerParent.transform);
-            CreateEnemy("DissonantCaster_Summer_2", EnemyArchetype.DissonantCaster, new Vector3(76f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], 3.0f, summerParent.transform);
+            CreateEnemy("DissonantCaster_Summer_1", EnemyArchetype.DissonantCaster, new Vector3(69f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, summerParent.transform);
+            CreateEnemy("DissonantCaster_Summer_2", EnemyArchetype.DissonantCaster, new Vector3(76f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.0f, summerParent.transform);
             var summerFx = CreateSeasonParticles("Particles_SummerSun", new Vector3(62f, 7.5f, 0f), new Vector3(34f, 1f, 8f), new Color(1f, 0.90f, 0.45f), mats["particle"], summerParent.transform);
 
             // --- Zone 3: Autumn Lanterns / L'Autunno (x: 80..116) ---
@@ -123,19 +130,21 @@ namespace Arpeggio.Editor
             CreateZoneTrigger("Trigger_Autumn", "Zone3_Lanterns", "Autumn Lanterns (L'Autunno)", SeasonType.Autumn, false,
                 new Vector3(98f, 3.5f, 0f), new Vector3(35f, 9f, 5f), autumnParent.transform);
 
-            BuildStylizedTree(new Vector3(85f, 0f, 4.8f), 1.3f, mats["trunk"], mats["autumnLeaves"], autumnParent.transform);
-            BuildStylizedTree(new Vector3(99f, 0f, 6.5f), 1.45f, mats["trunk"], mats["autumnLeaves"], autumnParent.transform);
-            BuildStylizedTree(new Vector3(112f, 0f, 4.8f), 1.25f, mats["trunk"], mats["autumnLeaves"], autumnParent.transform);
+            BuildStylizedTree(new Vector3(85f, 0f, 4.8f), 1.3f, mats["trunk"], mats["autumnLeaves"], meshes["blossom"], autumnParent.transform);
+            BuildStylizedTree(new Vector3(99f, 0f, 6.5f), 1.45f, mats["trunk"], mats["autumnLeaves"], meshes["blossom"], autumnParent.transform);
+            BuildStylizedTree(new Vector3(112f, 0f, 4.8f), 1.25f, mats["trunk"], mats["autumnLeaves"], meshes["blossom"], autumnParent.transform);
             BuildLantern(new Vector3(83f, 0f, -1.9f), mats["stone"], mats["lanternWarm"], autumnParent.transform, true);
             BuildLantern(new Vector3(95f, 0f, 1.9f), mats["stone"], mats["lanternWarm"], autumnParent.transform, true);
             BuildLantern(new Vector3(107f, 0f, -1.9f), mats["stone"], mats["lanternWarm"], autumnParent.transform, true);
-            BuildParallaxDome("BgDome_Autumn", new Vector3(98f, -1.0f, 17f), new Vector3(40f, 18f, 8f), mats["bgAutumn"], autumnParent.transform);
-            BuildToriiGate(new Vector3(116f, 0f, 0f), mats["toriiWood"], mats["stone"], autumnParent.transform);
+            BuildParallaxMountain("Mtn_Autumn_Near", new Vector3(98f, -0.5f, 16f), Vector3.one * 1.15f, mats["bgAutumn"], meshes["mountain"], autumnParent.transform);
+            BuildParallaxMountain("Mtn_Autumn_Far", new Vector3(101f, 0.5f, 24f), new Vector3(1.35f, 1.4f, 1f), mats["bgFar"], meshes["mountain"], autumnParent.transform);
+            BuildForegroundSilhouette("Fg_Pillar_Autumn", new Vector3(92f, 2.5f, -3.1f), new Vector3(0.45f, 5.2f, 0.45f), mats["fgSilhouette"], autumnParent.transform);
+            BuildToriiGate(new Vector3(116f, 0f, 0f), mats["toriiWood"], mats["stone"], meshes["arch"], autumnParent.transform);
 
-            CreateAbilityShrine("Shrine_ChordSmash", new Vector3(88f, 0f, 0f), AbilityType.ChordSmash, mats["stone"], mats["shrineCyan"], autumnParent.transform);
+            CreateAbilityShrine("Shrine_ChordSmash", new Vector3(88f, 0f, 0f), AbilityType.ChordSmash, mats["stone"], mats["shrineCyan"], meshes["crystal"], autumnParent.transform);
             CreateMusicalNote("Note_Sol_Autumn", new Vector3(110f, 4.0f, 0f), NoteId.Sol, SeasonType.Autumn, mats["goldNote"], autumnParent.transform);
-            CreateEnemy("ShieldedSpirit_Autumn", EnemyArchetype.ShieldedSpirit, new Vector3(96f, 0.9f, 0f), mats["shieldedEnemy"], mats["eyeGlow"], mats["shield"], 4.0f, autumnParent.transform);
-            CreateEnemy("ShadowWisp_Autumn", EnemyArchetype.ShadowWisp, new Vector3(108f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], 4.0f, autumnParent.transform);
+            CreateEnemy("ShieldedSpirit_Autumn", EnemyArchetype.ShieldedSpirit, new Vector3(96f, 0.9f, 0f), mats["shieldedEnemy"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 4.0f, autumnParent.transform);
+            CreateEnemy("ShadowWisp_Autumn", EnemyArchetype.ShadowWisp, new Vector3(108f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 4.0f, autumnParent.transform);
             var autumnFx = CreateSeasonParticles("Particles_AutumnLeaves", new Vector3(98f, 7.5f, 0f), new Vector3(36f, 1f, 8f), new Color(0.95f, 0.46f, 0.16f), mats["particle"], autumnParent.transform);
 
             // --- Zone 4: Winter Pavilion / L'Inverno (x: 116..150) ---
@@ -148,19 +157,20 @@ namespace Arpeggio.Editor
                 new Vector3(133f, 3.5f, 0f), new Vector3(33f, 9f, 5f), winterParent.transform);
 
             BuildPavilion(new Vector3(138f, 0f, 4.6f), mats["stone"], mats["winterRoof"], winterParent.transform);
-            BuildStylizedTree(new Vector3(122f, 0f, 5.2f), 1.3f, mats["trunk"], mats["winterTree"], winterParent.transform);
-            BuildStylizedTree(new Vector3(147f, 0f, 5.2f), 1.35f, mats["trunk"], mats["winterTree"], winterParent.transform);
-            BuildParallaxDome("BgDome_Winter", new Vector3(133f, -1.0f, 18f), new Vector3(38f, 19f, 8f), mats["bgWinter"], winterParent.transform);
+            BuildStylizedTree(new Vector3(122f, 0f, 5.2f), 1.3f, mats["trunk"], mats["winterTree"], meshes["blossom"], winterParent.transform);
+            BuildStylizedTree(new Vector3(147f, 0f, 5.2f), 1.35f, mats["trunk"], mats["winterTree"], meshes["blossom"], winterParent.transform);
+            BuildParallaxMountain("Mtn_Winter_Near", new Vector3(133f, -0.5f, 16f), Vector3.one * 1.15f, mats["bgWinter"], meshes["mountain"], winterParent.transform);
+            BuildParallaxMountain("Mtn_Winter_Far", new Vector3(135f, 0.5f, 24f), new Vector3(1.35f, 1.45f, 1f), mats["bgFar"], meshes["mountain"], winterParent.transform);
 
             CreateMusicalNote("Note_Si_Winter", new Vector3(142f, 3.8f, 0f), NoteId.Si, SeasonType.Winter, mats["goldNote"], winterParent.transform);
-            CreateEnemy("ShadowWisp_Winter", EnemyArchetype.ShadowWisp, new Vector3(126f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], 4.0f, winterParent.transform);
-            CreateEnemy("DissonantCaster_Winter", EnemyArchetype.DissonantCaster, new Vector3(139f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], 3.5f, winterParent.transform);
+            CreateEnemy("ShadowWisp_Winter", EnemyArchetype.ShadowWisp, new Vector3(126f, 0.9f, 0f), mats["wisp"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 4.0f, winterParent.transform);
+            CreateEnemy("DissonantCaster_Winter", EnemyArchetype.DissonantCaster, new Vector3(139f, 0.9f, 0f), mats["caster"], mats["eyeGlow"], mats["shield"], mats["hpFill"], mats["hpBg"], 3.5f, winterParent.transform);
             var winterFx = CreateSeasonParticles("Particles_WinterSnow", new Vector3(133f, 7.5f, 0f), new Vector3(34f, 1f, 8f), new Color(0.86f, 0.96f, 1f), mats["particle"], winterParent.transform);
 
             // --- Temple Gate & Boss Arena (x: 150..188) ---
             var bossParent = new GameObject("05_BossArena_Sanctum");
             bossParent.transform.SetParent(worldRoot.transform);
-            BuildToriiGate(new Vector3(150.5f, 0f, 0f), mats["gateGold"], mats["silenceFloor"], bossParent.transform);
+            BuildToriiGate(new Vector3(150.5f, 0f, 0f), mats["gateGold"], mats["silenceFloor"], meshes["arch"], bossParent.transform);
             var gate = CreateTempleGate(new Vector3(151f, 2.5f, 0f), mats["gateGold"], bossParent.transform);
             BuildGroundedPlatform("BossArena_Floor", new Vector3(169f, 0f, 0f), 38f, 5.4f, 6.5f, mats["silenceFloor"], mats["stoneFoundation"], bossParent.transform);
             CreateFloorBlock("BossArena_RightWall", new Vector3(188.5f, 3.5f, 0f), new Vector3(1.2f, 8f, 5.4f), mats["silenceFloor"], bossParent.transform);
@@ -168,10 +178,10 @@ namespace Arpeggio.Editor
                 new Vector3(170f, 3.5f, 0f), new Vector3(34f, 9f, 5f), bossParent.transform);
 
             BuildPointLight("BossSanctumLight", new Vector3(169f, 5.5f, -1.5f), new Color(0.65f, 0.35f, 1f), 4.5f, 18f, bossParent.transform);
-            var bossCtrl = CreateBoss(new Vector3(168f, 1.8f, 0f), mats["bossShadow"], mats["eyeGlow"], mats["shield"], 154f, 182f, bossParent.transform);
-            var altar = CreateResonanceAltar(new Vector3(179.5f, 0f, 0f), mats["stone"], mats["goldNote"], bossParent.transform);
+            var bossCtrl = CreateBoss(new Vector3(168f, 1.8f, 0f), mats["bossShadow"], mats["eyeGlow"], mats["shield"], meshes["crystal"], 154f, 182f, bossParent.transform);
+            var altar = CreateResonanceAltar(new Vector3(179.5f, 0f, 0f), mats["stone"], bossParent.transform);
 
-            // Configure Trilight & Sky Profiles
+            // Configure Trilight & Sky Shader Profiles
             atmo.ConfigureProfiles(dirLight, skyBackdrop.GetComponent<Renderer>(), new[]
             {
                 new SeasonAtmosphereProfile
@@ -183,9 +193,12 @@ namespace Arpeggio.Editor
                     ambientSkyColor = new Color(0.62f, 0.65f, 0.82f),
                     ambientEquatorColor = new Color(0.55f, 0.48f, 0.52f),
                     ambientGroundColor = new Color(0.28f, 0.24f, 0.22f),
-                    skyBackdropTint = new Color(0.88f, 0.80f, 0.88f),
+                    skyTopColor = new Color(0.36f, 0.44f, 0.72f),
+                    skyMidColor = new Color(0.82f, 0.64f, 0.76f),
+                    skyHorizonColor = new Color(1.0f, 0.90f, 0.82f),
+                    skySunColor = new Color(1.0f, 0.94f, 0.78f),
                     fogColor = new Color(0.88f, 0.82f, 0.86f),
-                    fogDensity = 0.006f
+                    fogDensity = 0.0055f
                 },
                 new SeasonAtmosphereProfile
                 {
@@ -196,9 +209,12 @@ namespace Arpeggio.Editor
                     ambientSkyColor = new Color(0.75f, 0.68f, 0.84f),
                     ambientEquatorColor = new Color(0.66f, 0.52f, 0.58f),
                     ambientGroundColor = new Color(0.28f, 0.32f, 0.24f),
-                    skyBackdropTint = new Color(0.96f, 0.78f, 0.88f),
+                    skyTopColor = new Color(0.46f, 0.56f, 0.86f),
+                    skyMidColor = new Color(0.95f, 0.68f, 0.82f),
+                    skyHorizonColor = new Color(1.0f, 0.90f, 0.92f),
+                    skySunColor = new Color(1.0f, 0.94f, 0.84f),
                     fogColor = new Color(0.94f, 0.82f, 0.88f),
-                    fogDensity = 0.0065f,
+                    fogDensity = 0.006f,
                     ambientParticles = springFx
                 },
                 new SeasonAtmosphereProfile
@@ -210,9 +226,12 @@ namespace Arpeggio.Editor
                     ambientSkyColor = new Color(0.62f, 0.76f, 0.95f),
                     ambientEquatorColor = new Color(0.68f, 0.58f, 0.40f),
                     ambientGroundColor = new Color(0.35f, 0.28f, 0.18f),
-                    skyBackdropTint = new Color(0.98f, 0.86f, 0.58f),
+                    skyTopColor = new Color(0.22f, 0.52f, 0.88f),
+                    skyMidColor = new Color(0.72f, 0.78f, 0.64f),
+                    skyHorizonColor = new Color(1.0f, 0.88f, 0.56f),
+                    skySunColor = new Color(1.0f, 0.96f, 0.72f),
                     fogColor = new Color(0.95f, 0.86f, 0.66f),
-                    fogDensity = 0.006f,
+                    fogDensity = 0.0055f,
                     ambientParticles = summerFx
                 },
                 new SeasonAtmosphereProfile
@@ -224,9 +243,12 @@ namespace Arpeggio.Editor
                     ambientSkyColor = new Color(0.68f, 0.52f, 0.48f),
                     ambientEquatorColor = new Color(0.60f, 0.38f, 0.28f),
                     ambientGroundColor = new Color(0.28f, 0.18f, 0.14f),
-                    skyBackdropTint = new Color(0.92f, 0.58f, 0.38f),
+                    skyTopColor = new Color(0.38f, 0.24f, 0.46f),
+                    skyMidColor = new Color(0.84f, 0.44f, 0.30f),
+                    skyHorizonColor = new Color(1.0f, 0.72f, 0.42f),
+                    skySunColor = new Color(1.0f, 0.76f, 0.38f),
                     fogColor = new Color(0.86f, 0.60f, 0.44f),
-                    fogDensity = 0.008f,
+                    fogDensity = 0.007f,
                     ambientParticles = autumnFx
                 },
                 new SeasonAtmosphereProfile
@@ -238,9 +260,12 @@ namespace Arpeggio.Editor
                     ambientSkyColor = new Color(0.50f, 0.66f, 0.88f),
                     ambientEquatorColor = new Color(0.42f, 0.52f, 0.65f),
                     ambientGroundColor = new Color(0.22f, 0.28f, 0.36f),
-                    skyBackdropTint = new Color(0.62f, 0.78f, 0.96f),
+                    skyTopColor = new Color(0.18f, 0.30f, 0.52f),
+                    skyMidColor = new Color(0.44f, 0.62f, 0.82f),
+                    skyHorizonColor = new Color(0.82f, 0.92f, 1.0f),
+                    skySunColor = new Color(0.88f, 0.96f, 1.0f),
                     fogColor = new Color(0.75f, 0.86f, 0.96f),
-                    fogDensity = 0.0085f,
+                    fogDensity = 0.0075f,
                     ambientParticles = winterFx
                 },
                 new SeasonAtmosphereProfile
@@ -252,9 +277,12 @@ namespace Arpeggio.Editor
                     ambientSkyColor = new Color(0.32f, 0.24f, 0.48f),
                     ambientEquatorColor = new Color(0.24f, 0.18f, 0.34f),
                     ambientGroundColor = new Color(0.12f, 0.10f, 0.18f),
-                    skyBackdropTint = new Color(0.24f, 0.18f, 0.38f),
+                    skyTopColor = new Color(0.08f, 0.06f, 0.16f),
+                    skyMidColor = new Color(0.22f, 0.14f, 0.36f),
+                    skyHorizonColor = new Color(0.38f, 0.24f, 0.52f),
+                    skySunColor = new Color(0.75f, 0.45f, 1.0f),
                     fogColor = new Color(0.24f, 0.18f, 0.34f),
-                    fogDensity = 0.011f
+                    fogDensity = 0.010f
                 },
                 new SeasonAtmosphereProfile
                 {
@@ -265,20 +293,24 @@ namespace Arpeggio.Editor
                     ambientSkyColor = new Color(0.80f, 0.78f, 0.92f),
                     ambientEquatorColor = new Color(0.72f, 0.65f, 0.50f),
                     ambientGroundColor = new Color(0.34f, 0.30f, 0.24f),
-                    skyBackdropTint = new Color(1.0f, 0.88f, 0.68f),
+                    skyTopColor = new Color(0.40f, 0.60f, 0.92f),
+                    skyMidColor = new Color(0.96f, 0.78f, 0.84f),
+                    skyHorizonColor = new Color(1.0f, 0.95f, 0.76f),
+                    skySunColor = new Color(1.0f, 0.96f, 0.70f),
                     fogColor = new Color(0.98f, 0.92f, 0.82f),
-                    fogDensity = 0.0045f,
+                    fogDensity = 0.004f,
                     ambientParticles = springFx
                 }
             });
 
             // 5. Stylized Animated Player Cat Hero
-            var playerCtrl = CreatePlayerCat(new Vector3(0f, 0.5f, 0f), mats);
+            var playerCtrl = CreatePlayerCat(new Vector3(0f, 0.5f, 0f), mats, meshes["slashArc"]);
             cam.SetTarget(playerCtrl.transform, skyBackdrop.transform);
             gm.ConfigureSceneRefs(gate, bossCtrl, altar, playerCtrl);
 
-            // 6. Polished uGUI HUD
-            BuildHudCanvas();
+            // 6. Full Demo Shell + Ori HUD + Floating Text Layer
+            var floatingLayer = BuildHudAndDemoShell(mats["baton"]);
+            feel.Configure(floatingLayer, mats["baton"]);
 
             // 7. Save Scene & Build Settings
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -289,7 +321,7 @@ namespace Arpeggio.Editor
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log("[Arpeggio] Upgraded 2.5D MainPrototype scene built and saved at " + ScenePath);
+            Debug.Log("[Arpeggio] Showcase 2.5D Demo scene built successfully at " + ScenePath);
         }
 
         private static void EnsureDirectories()
@@ -315,7 +347,6 @@ namespace Arpeggio.Editor
             dict["bark"] = GenerateBarkTexture("Tex_Bark");
             dict["foliage"] = GenerateMottledTexture("Tex_Foliage", 256, 20f, 0.22f);
             dict["sanctum"] = GenerateSanctumTexture("Tex_SanctumStone");
-            dict["sky"] = GenerateSkyGradientTexture("Tex_SkyGradient");
             AssetDatabase.Refresh();
             return dict;
         }
@@ -412,82 +443,73 @@ namespace Arpeggio.Editor
             return SavePngTexture(name, tex);
         }
 
-        private static Texture2D GenerateSkyGradientTexture(string name)
-        {
-            const int w = 64;
-            const int h = 256;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false);
-            for (int y = 0; y < h; y++)
-            {
-                float t = (float)y / (h - 1);
-                Color c = Color.Lerp(new Color(1f, 0.96f, 0.90f), new Color(0.56f, 0.64f, 0.88f), Mathf.Pow(t, 0.85f));
-                for (int x = 0; x < w; x++) tex.SetPixel(x, y, c);
-            }
-            tex.Apply();
-            return SavePngTexture(name, tex, TextureWrapMode.Clamp);
-        }
-
-        // --- URP Materials ---
+        // --- Custom Shader Materials ---
         private static Dictionary<string, Material> CreateMaterials(Dictionary<string, Texture2D> tex)
         {
             var dict = new Dictionary<string, Material>();
-            dict["courtyard"] = CreateUrpLitMat("Mat_CourtyardStone", new Color(0.76f, 0.74f, 0.70f), 0.05f, 0.35f, tex["cobble"], new Vector2(4f, 1f));
-            dict["stoneFoundation"] = CreateUrpLitMat("Mat_StoneFoundation", new Color(0.34f, 0.33f, 0.38f), 0.05f, 0.25f, tex["cobble"], new Vector2(4f, 2f));
-            dict["springGrass"] = CreateUrpLitMat("Mat_SpringGrass", new Color(0.46f, 0.74f, 0.42f), 0f, 0.22f, tex["terrain"], new Vector2(6f, 1f));
-            dict["summerStone"] = CreateUrpLitMat("Mat_SummerBridge", new Color(0.85f, 0.74f, 0.50f), 0.05f, 0.35f, tex["cobble"], new Vector2(3f, 1f));
-            dict["summerSand"] = CreateUrpLitMat("Mat_SummerIsland", new Color(0.88f, 0.76f, 0.44f), 0f, 0.25f, tex["terrain"], new Vector2(5f, 1f));
-            dict["autumnFloor"] = CreateUrpLitMat("Mat_AutumnFloor", new Color(0.72f, 0.42f, 0.24f), 0f, 0.25f, tex["terrain"], new Vector2(6f, 1f));
-            dict["winterFloor"] = CreateUrpLitMat("Mat_WinterSnow", new Color(0.84f, 0.91f, 0.98f), 0.05f, 0.65f, tex["terrain"], new Vector2(6f, 1f));
-            dict["silenceFloor"] = CreateUrpLitMat("Mat_SilenceStone", new Color(0.24f, 0.21f, 0.32f), 0.1f, 0.4f, tex["sanctum"], new Vector2(6f, 1f));
+            Color warmRim = new Color(1.0f, 0.94f, 0.82f);
+            Color coolShadow = new Color(0.45f, 0.42f, 0.58f);
 
-            dict["stone"] = CreateUrpLitMat("Mat_PillarStone", new Color(0.58f, 0.57f, 0.60f), 0.05f, 0.32f, tex["cobble"], Vector2.one);
-            dict["toriiWood"] = CreateUrpLitMat("Mat_ToriiWood", new Color(0.66f, 0.22f, 0.20f), 0.05f, 0.32f, tex["bark"], Vector2.one);
-            dict["trunk"] = CreateUrpLitMat("Mat_TreeTrunk", new Color(0.36f, 0.24f, 0.17f), 0f, 0.2f, tex["bark"], new Vector2(1f, 2f));
-            dict["cherryBlossom"] = CreateUrpLitMat("Mat_CherryBlossom", new Color(0.99f, 0.68f, 0.80f), 0f, 0.30f, tex["foliage"], Vector2.one);
-            dict["autumnLeaves"] = CreateUrpLitMat("Mat_AutumnLeaves", new Color(0.94f, 0.42f, 0.16f), 0f, 0.28f, tex["foliage"], Vector2.one);
-            dict["winterTree"] = CreateUrpLitMat("Mat_WinterCanopy", new Color(0.68f, 0.86f, 0.97f), 0f, 0.5f, tex["foliage"], Vector2.one);
-            dict["winterRoof"] = CreateUrpLitMat("Mat_WinterRoof", new Color(0.32f, 0.52f, 0.68f), 0.1f, 0.5f, tex["sanctum"], Vector2.one);
+            dict["courtyard"] = CreateStylizedLitMat("Mat_CourtyardStone", new Color(0.76f, 0.74f, 0.70f), coolShadow, warmRim, 0.25f, tex["cobble"], new Vector2(4f, 1f));
+            dict["stoneFoundation"] = CreateStylizedLitMat("Mat_StoneFoundation", new Color(0.36f, 0.34f, 0.40f), new Color(0.22f, 0.20f, 0.30f), warmRim, 0.15f, tex["cobble"], new Vector2(4f, 2f));
+            dict["springGrass"] = CreateStylizedLitMat("Mat_SpringGrass", new Color(0.46f, 0.76f, 0.44f), new Color(0.32f, 0.52f, 0.44f), new Color(0.85f, 1f, 0.75f), 0.30f, tex["terrain"], new Vector2(6f, 1f));
+            dict["summerStone"] = CreateStylizedLitMat("Mat_SummerBridge", new Color(0.86f, 0.75f, 0.50f), new Color(0.58f, 0.44f, 0.36f), warmRim, 0.32f, tex["cobble"], new Vector2(3f, 1f));
+            dict["summerSand"] = CreateStylizedLitMat("Mat_SummerIsland", new Color(0.89f, 0.77f, 0.44f), new Color(0.62f, 0.46f, 0.32f), warmRim, 0.28f, tex["terrain"], new Vector2(5f, 1f));
+            dict["autumnFloor"] = CreateStylizedLitMat("Mat_AutumnFloor", new Color(0.74f, 0.42f, 0.24f), new Color(0.46f, 0.24f, 0.24f), new Color(1f, 0.75f, 0.45f), 0.30f, tex["terrain"], new Vector2(6f, 1f));
+            dict["winterFloor"] = CreateStylizedLitMat("Mat_WinterSnow", new Color(0.85f, 0.92f, 0.99f), new Color(0.48f, 0.62f, 0.82f), Color.white, 0.45f, tex["terrain"], new Vector2(6f, 1f));
+            dict["silenceFloor"] = CreateStylizedLitMat("Mat_SilenceStone", new Color(0.24f, 0.21f, 0.32f), new Color(0.12f, 0.10f, 0.20f), new Color(0.65f, 0.45f, 0.95f), 0.35f, tex["sanctum"], new Vector2(6f, 1f));
 
-            dict["bgSpring"] = CreateUrpLitMat("Mat_BgSpringHill", new Color(0.76f, 0.66f, 0.74f), 0f, 0.15f, tex["terrain"], new Vector2(3f, 2f));
-            dict["bgSummer"] = CreateUrpLitMat("Mat_BgSummerHill", new Color(0.84f, 0.72f, 0.50f), 0f, 0.15f, tex["terrain"], new Vector2(3f, 2f));
-            dict["bgAutumn"] = CreateUrpLitMat("Mat_BgAutumnHill", new Color(0.68f, 0.44f, 0.34f), 0f, 0.15f, tex["terrain"], new Vector2(3f, 2f));
-            dict["bgWinter"] = CreateUrpLitMat("Mat_BgWinterHill", new Color(0.64f, 0.76f, 0.88f), 0f, 0.25f, tex["terrain"], new Vector2(3f, 2f));
+            dict["stone"] = CreateStylizedLitMat("Mat_PillarStone", new Color(0.58f, 0.57f, 0.60f), coolShadow, warmRim, 0.28f, tex["cobble"], Vector2.one);
+            dict["toriiWood"] = CreateStylizedLitMat("Mat_ToriiWood", new Color(0.68f, 0.22f, 0.20f), new Color(0.40f, 0.14f, 0.20f), warmRim, 0.35f, tex["bark"], Vector2.one);
+            dict["trunk"] = CreateStylizedLitMat("Mat_TreeTrunk", new Color(0.38f, 0.25f, 0.18f), new Color(0.24f, 0.16f, 0.18f), warmRim, 0.20f, tex["bark"], new Vector2(1f, 2f));
+            dict["cherryBlossom"] = CreateStylizedLitMat("Mat_CherryBlossom", new Color(0.99f, 0.68f, 0.81f), new Color(0.68f, 0.42f, 0.60f), new Color(1f, 0.90f, 0.96f), 0.55f, tex["foliage"], Vector2.one);
+            dict["autumnLeaves"] = CreateStylizedLitMat("Mat_AutumnLeaves", new Color(0.95f, 0.44f, 0.16f), new Color(0.62f, 0.24f, 0.22f), new Color(1f, 0.78f, 0.40f), 0.50f, tex["foliage"], Vector2.one);
+            dict["winterTree"] = CreateStylizedLitMat("Mat_WinterCanopy", new Color(0.68f, 0.86f, 0.98f), new Color(0.42f, 0.58f, 0.78f), Color.white, 0.55f, tex["foliage"], Vector2.one);
+            dict["winterRoof"] = CreateStylizedLitMat("Mat_WinterRoof", new Color(0.32f, 0.52f, 0.68f), new Color(0.18f, 0.30f, 0.48f), Color.white, 0.40f, tex["sanctum"], Vector2.one);
 
-            dict["catOrange"] = CreateUrpLitMat("Mat_CatOrange", new Color(0.93f, 0.58f, 0.26f), 0f, 0.38f, tex["foliage"], Vector2.one);
-            dict["catCream"] = CreateUrpLitMat("Mat_CatCream", new Color(0.98f, 0.92f, 0.82f), 0f, 0.35f);
-            dict["catPink"] = CreateUrpLitMat("Mat_CatInnerEar", new Color(0.96f, 0.64f, 0.70f), 0f, 0.3f);
-            dict["catDark"] = CreateUrpLitMat("Mat_CatDarkAccent", new Color(0.14f, 0.12f, 0.16f), 0.1f, 0.6f);
-            dict["catScarf"] = CreateUrpLitMat("Mat_CatScarf", new Color(0.88f, 0.20f, 0.24f), 0f, 0.35f);
-            dict["baton"] = CreateUrpLitMat("Mat_BatonCyan", new Color(0.42f, 0.94f, 1.0f), 0.2f, 0.85f, null, null, new Color(0.35f, 0.88f, 1.0f) * 1.8f);
+            dict["bgSpring"] = CreateStylizedLitMat("Mat_BgSpringHill", new Color(0.74f, 0.62f, 0.74f), new Color(0.55f, 0.48f, 0.66f), warmRim, 0.18f, tex["terrain"], new Vector2(3f, 2f));
+            dict["bgSummer"] = CreateStylizedLitMat("Mat_BgSummerHill", new Color(0.84f, 0.70f, 0.48f), new Color(0.60f, 0.48f, 0.40f), warmRim, 0.18f, tex["terrain"], new Vector2(3f, 2f));
+            dict["bgAutumn"] = CreateStylizedLitMat("Mat_BgAutumnHill", new Color(0.68f, 0.44f, 0.34f), new Color(0.48f, 0.30f, 0.32f), warmRim, 0.18f, tex["terrain"], new Vector2(3f, 2f));
+            dict["bgWinter"] = CreateStylizedLitMat("Mat_BgWinterHill", new Color(0.64f, 0.76f, 0.88f), new Color(0.45f, 0.56f, 0.72f), Color.white, 0.22f, tex["terrain"], new Vector2(3f, 2f));
+            dict["bgFar"] = CreateStylizedLitMat("Mat_BgFarRidge", new Color(0.56f, 0.58f, 0.72f), new Color(0.46f, 0.48f, 0.64f), warmRim, 0.12f, null, null);
+            dict["fgSilhouette"] = CreateStylizedLitMat("Mat_FgSilhouette", new Color(0.14f, 0.12f, 0.18f), new Color(0.10f, 0.08f, 0.14f), new Color(0.35f, 0.32f, 0.45f), 0.15f, null, null);
 
-            dict["goldNote"] = CreateUrpLitMat("Mat_GoldNote", new Color(1.0f, 0.84f, 0.25f), 0.45f, 0.82f, null, null, new Color(1.0f, 0.78f, 0.18f) * 1.9f);
-            dict["shrineCyan"] = CreateUrpLitMat("Mat_ShrineCyan", new Color(0.28f, 0.88f, 1.0f), 0.2f, 0.85f, null, null, new Color(0.22f, 0.82f, 1.0f) * 1.8f);
-            dict["lanternWarm"] = CreateUrpLitMat("Mat_LanternWarm", new Color(1.0f, 0.78f, 0.34f), 0f, 0.5f, null, null, new Color(1.0f, 0.68f, 0.22f) * 2.1f);
-            dict["gateGold"] = CreateUrpLitMat("Mat_TempleGate", new Color(0.48f, 0.42f, 0.56f), 0.3f, 0.5f, tex["sanctum"], Vector2.one);
+            dict["catOrange"] = CreateStylizedLitMat("Mat_CatOrange", new Color(0.94f, 0.58f, 0.26f), new Color(0.64f, 0.36f, 0.24f), new Color(1f, 0.92f, 0.72f), 0.70f, tex["foliage"], Vector2.one);
+            dict["catCream"] = CreateStylizedLitMat("Mat_CatCream", new Color(0.98f, 0.93f, 0.84f), new Color(0.72f, 0.66f, 0.62f), Color.white, 0.55f);
+            dict["catPink"] = CreateStylizedLitMat("Mat_CatInnerEar", new Color(0.96f, 0.64f, 0.70f), new Color(0.72f, 0.44f, 0.52f), Color.white, 0.35f);
+            dict["catDark"] = CreateStylizedLitMat("Mat_CatDarkAccent", new Color(0.14f, 0.12f, 0.16f), new Color(0.08f, 0.06f, 0.12f), warmRim, 0.25f);
+            dict["catScarf"] = CreateStylizedLitMat("Mat_CatScarf", new Color(0.88f, 0.20f, 0.24f), new Color(0.52f, 0.10f, 0.18f), new Color(1f, 0.65f, 0.60f), 0.65f);
+            dict["baton"] = CreateStylizedLitMat("Mat_BatonCyan", new Color(0.42f, 0.94f, 1.0f), new Color(0.2f, 0.6f, 0.8f), Color.white, 0.8f, null, null, new Color(0.35f, 0.90f, 1.0f) * 1.9f);
 
-            dict["wisp"] = CreateUrpLitMat("Mat_ShadowWisp", new Color(0.44f, 0.16f, 0.66f), 0f, 0.45f, null, null, new Color(0.30f, 0.08f, 0.52f) * 0.9f);
-            dict["caster"] = CreateUrpLitMat("Mat_DissonantCaster", new Color(0.68f, 0.16f, 0.58f), 0f, 0.45f, null, null, new Color(0.45f, 0.10f, 0.42f) * 0.9f);
-            dict["shieldedEnemy"] = CreateUrpLitMat("Mat_ShieldedSpirit", new Color(0.26f, 0.24f, 0.56f), 0.2f, 0.55f, tex["sanctum"], Vector2.one);
-            dict["bossShadow"] = CreateUrpLitMat("Mat_BossShadow", new Color(0.16f, 0.09f, 0.26f), 0.15f, 0.5f, null, null, new Color(0.45f, 0.12f, 0.75f) * 1.2f);
-            dict["eyeGlow"] = CreateUrpLitMat("Mat_EyeGlow", new Color(1.0f, 0.86f, 0.98f), 0f, 0.9f, null, null, new Color(1.0f, 0.45f, 0.95f) * 2.4f);
+            dict["goldNote"] = CreateStylizedLitMat("Mat_GoldNote", new Color(1.0f, 0.84f, 0.25f), new Color(0.72f, 0.48f, 0.14f), Color.white, 0.9f, null, null, new Color(1.0f, 0.78f, 0.18f) * 2.0f);
+            dict["shrineCyan"] = CreateStylizedLitMat("Mat_ShrineCyan", new Color(0.28f, 0.88f, 1.0f), new Color(0.16f, 0.52f, 0.72f), Color.white, 0.9f, null, null, new Color(0.22f, 0.82f, 1.0f) * 1.9f);
+            dict["lanternWarm"] = CreateStylizedLitMat("Mat_LanternWarm", new Color(1.0f, 0.78f, 0.34f), new Color(0.75f, 0.45f, 0.20f), Color.white, 0.6f, null, null, new Color(1.0f, 0.68f, 0.22f) * 2.1f);
+            dict["gateGold"] = CreateStylizedLitMat("Mat_TempleGate", new Color(0.48f, 0.42f, 0.56f), new Color(0.24f, 0.20f, 0.34f), warmRim, 0.45f, tex["sanctum"], Vector2.one);
+
+            dict["wisp"] = CreateStylizedLitMat("Mat_ShadowWisp", new Color(0.44f, 0.16f, 0.66f), new Color(0.20f, 0.08f, 0.34f), new Color(0.95f, 0.45f, 1f), 0.95f, null, null, new Color(0.30f, 0.08f, 0.52f) * 0.9f);
+            dict["caster"] = CreateStylizedLitMat("Mat_DissonantCaster", new Color(0.68f, 0.16f, 0.58f), new Color(0.34f, 0.08f, 0.34f), new Color(1f, 0.55f, 0.90f), 0.95f, null, null, new Color(0.45f, 0.10f, 0.42f) * 0.9f);
+            dict["shieldedEnemy"] = CreateStylizedLitMat("Mat_ShieldedSpirit", new Color(0.26f, 0.24f, 0.56f), new Color(0.14f, 0.12f, 0.34f), new Color(0.65f, 0.80f, 1f), 0.85f, tex["sanctum"], Vector2.one);
+            dict["bossShadow"] = CreateStylizedLitMat("Mat_BossShadow", new Color(0.16f, 0.09f, 0.26f), new Color(0.08f, 0.04f, 0.16f), new Color(0.88f, 0.42f, 1f), 1.15f, null, null, new Color(0.45f, 0.12f, 0.75f) * 1.2f);
+            dict["eyeGlow"] = CreateStylizedLitMat("Mat_EyeGlow", new Color(1.0f, 0.86f, 0.98f), Color.white, Color.white, 0.5f, null, null, new Color(1.0f, 0.45f, 0.95f) * 2.6f);
+
+            dict["hpFill"] = CreateStylizedLitMat("Mat_EnemyHpFill", new Color(0.95f, 0.24f, 0.36f), Color.red, Color.white, 0f, null, null, new Color(0.95f, 0.2f, 0.3f) * 1.4f);
+            dict["hpBg"] = CreateStylizedLitMat("Mat_EnemyHpBg", new Color(0.12f, 0.10f, 0.16f), Color.black, Color.black, 0f);
 
             dict["shield"] = CreateTranslucentUrpMat("Mat_TranslucentShield", new Color(0.55f, 0.25f, 0.95f, 0.34f));
-            dict["waterStream"] = CreateTranslucentUrpMat("Mat_WaterStream", new Color(0.25f, 0.68f, 0.92f, 0.62f));
-            dict["skyBackdrop"] = CreateSkyBackdropMat("Mat_SkyBackdrop", tex["sky"]);
+            dict["waterStream"] = CreateCustomShaderMat("Mat_WaterStream", "Arpeggio/StylizedWater");
+            dict["skyBackdrop"] = CreateCustomShaderMat("Mat_SkyBackdrop", "Arpeggio/SkyBackdrop");
             dict["particle"] = CreateParticleMat("Mat_SeasonParticle");
             return dict;
         }
 
-        private static Material CreateUrpLitMat(string name, Color color, float metallic, float smoothness, Texture2D baseMap = null, Vector2? tiling = null, Color? emission = null)
+        private static Material CreateStylizedLitMat(string name, Color baseColor, Color shadowColor, Color rimColor, float rimStrength, Texture2D baseMap = null, Vector2? tiling = null, Color? emission = null)
         {
             string path = $"{MaterialsDir}/{name}.mat";
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            Shader shader = Shader.Find("Universal Render Pipeline/Lit");
-            if (shader == null && GraphicsSettings.currentRenderPipeline != null)
-            {
-                mat = new Material(GraphicsSettings.currentRenderPipeline.defaultMaterial);
-            }
-            else if (mat == null)
+            Shader shader = Shader.Find("Arpeggio/StylizedLit");
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Lit");
+
+            if (mat == null)
             {
                 mat = new Material(shader);
                 AssetDatabase.CreateAsset(mat, path);
@@ -497,10 +519,14 @@ namespace Arpeggio.Editor
                 mat.shader = shader;
             }
 
-            mat.SetColor("_BaseColor", color);
-            mat.color = color;
-            mat.SetFloat("_Metallic", metallic);
-            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetColor("_BaseColor", baseColor);
+            mat.color = baseColor;
+            if (mat.HasProperty("_ShadowColor")) mat.SetColor("_ShadowColor", shadowColor);
+            if (mat.HasProperty("_RimColor")) mat.SetColor("_RimColor", rimColor);
+            if (mat.HasProperty("_RimStrength")) mat.SetFloat("_RimStrength", rimStrength);
+            if (mat.HasProperty("_RimPower")) mat.SetFloat("_RimPower", 3.2f);
+            if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", emission ?? Color.black);
+
             if (baseMap != null)
             {
                 mat.SetTexture("_BaseMap", baseMap);
@@ -508,10 +534,24 @@ namespace Arpeggio.Editor
                 if (tiling.HasValue) mat.mainTextureScale = tiling.Value;
             }
 
-            if (emission.HasValue)
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Material CreateCustomShaderMat(string name, string shaderName)
+        {
+            string path = $"{MaterialsDir}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            Shader shader = Shader.Find(shaderName);
+            if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (mat == null)
             {
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", emission.Value);
+                mat = new Material(shader);
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            else
+            {
+                mat.shader = shader;
             }
             EditorUtility.SetDirty(mat);
             return mat;
@@ -541,27 +581,6 @@ namespace Arpeggio.Editor
             return mat;
         }
 
-        private static Material CreateSkyBackdropMat(string name, Texture2D skyTex)
-        {
-            string path = $"{MaterialsDir}/{name}.mat";
-            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit");
-            if (mat == null)
-            {
-                mat = new Material(shader);
-                AssetDatabase.CreateAsset(mat, path);
-            }
-            else
-            {
-                mat.shader = shader;
-            }
-            mat.SetTexture("_BaseMap", skyTex);
-            mat.mainTexture = skyTex;
-            mat.SetColor("_BaseColor", new Color(0.88f, 0.80f, 0.88f));
-            EditorUtility.SetDirty(mat);
-            return mat;
-        }
-
         private static Material CreateParticleMat(string name)
         {
             string path = $"{MaterialsDir}/{name}.mat";
@@ -578,7 +597,7 @@ namespace Arpeggio.Editor
             return mat;
         }
 
-        private static void ConfigurePaletteSkybox(Dictionary<string, Material> mats)
+        private static void ConfigurePaletteSkybox()
         {
             Shader skyShader = Shader.Find("Skybox/Procedural");
             if (skyShader == null) return;
@@ -624,8 +643,8 @@ namespace Arpeggio.Editor
 
             if (!profile.TryGet<Bloom>(out var bloom))
                 bloom = profile.Add<Bloom>(true);
-            bloom.intensity.Override(0.42f);
-            bloom.threshold.Override(0.95f);
+            bloom.intensity.Override(0.45f);
+            bloom.threshold.Override(0.92f);
 
             if (!profile.TryGet<Vignette>(out var vignette))
                 vignette = profile.Add<Vignette>(true);
@@ -653,7 +672,7 @@ namespace Arpeggio.Editor
             var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
             quad.name = "SkyBackdrop";
             quad.transform.position = new Vector3(1.5f, 7.9f, 32f);
-            quad.transform.localScale = new Vector3(110f, 52f, 1f);
+            quad.transform.localScale = new Vector3(115f, 54f, 1f);
             var col = quad.GetComponent<Collider>();
             if (col != null) Object.DestroyImmediate(col);
             var r = quad.GetComponent<Renderer>();
@@ -680,7 +699,7 @@ namespace Arpeggio.Editor
         }
 
         // --- Stylized Cat Hero ---
-        private static PlayerController CreatePlayerCat(Vector3 pos, Dictionary<string, Material> mats)
+        private static PlayerController CreatePlayerCat(Vector3 pos, Dictionary<string, Material> mats, Mesh slashArcMesh)
         {
             var root = new GameObject("PlayerCat");
             root.transform.position = pos;
@@ -693,7 +712,6 @@ namespace Arpeggio.Editor
             var visuals = new GameObject("Visuals");
             visuals.transform.SetParent(root.transform, false);
 
-            // Two-tone torso + cream belly + 4 paws
             CreatePrimitiveChild("Body", PrimitiveType.Capsule, new Vector3(0f, 0.66f, 0f), new Vector3(0.70f, 0.46f, 0.72f), mats["catOrange"], visuals.transform, false);
             CreatePrimitiveChild("Belly", PrimitiveType.Sphere, new Vector3(0f, 0.62f, 0.16f), new Vector3(0.50f, 0.52f, 0.46f), mats["catCream"], visuals.transform, false);
 
@@ -702,7 +720,6 @@ namespace Arpeggio.Editor
             CreatePrimitiveChild("Paw_BL", PrimitiveType.Sphere, new Vector3(-0.20f, 0.16f, -0.18f), new Vector3(0.22f, 0.24f, 0.24f), mats["catOrange"], visuals.transform, false);
             CreatePrimitiveChild("Paw_BR", PrimitiveType.Sphere, new Vector3(0.20f, 0.16f, -0.18f), new Vector3(0.22f, 0.24f, 0.24f), mats["catOrange"], visuals.transform, false);
 
-            // Head, muzzle, button nose, catchlight eyes, tilted ears with pink inner-faces
             var head = new GameObject("HeadGroup").transform;
             head.SetParent(visuals.transform, false);
             head.localPosition = new Vector3(0f, 1.32f, 0.04f);
@@ -725,21 +742,18 @@ namespace Arpeggio.Editor
             earR.transform.localRotation = Quaternion.Euler(0f, 0f, -16f);
             CreatePrimitiveChild("EarInner_R", PrimitiveType.Cube, new Vector3(0f, 0f, 0.25f), new Vector3(0.55f, 0.6f, 0.4f), mats["catPink"], earR.transform, false);
 
-            // Red Scarf + Trailing Ribbon
             CreatePrimitiveChild("ScarfCollar", PrimitiveType.Cylinder, new Vector3(0f, 1.00f, 0.02f), new Vector3(0.62f, 0.09f, 0.62f), mats["catScarf"], visuals.transform, false);
             var scarfPivot = new GameObject("ScarfPivot").transform;
             scarfPivot.SetParent(visuals.transform, false);
             scarfPivot.localPosition = new Vector3(0f, 0.98f, -0.25f);
             CreatePrimitiveChild("ScarfRibbon", PrimitiveType.Cube, new Vector3(0f, -0.18f, -0.12f), new Vector3(0.20f, 0.42f, 0.07f), mats["catScarf"], scarfPivot, false);
 
-            // Tail Pivot + Tip
             var tailPivot = new GameObject("TailPivot").transform;
             tailPivot.SetParent(visuals.transform, false);
             tailPivot.localPosition = new Vector3(0f, 0.45f, -0.28f);
             CreatePrimitiveChild("Tail", PrimitiveType.Capsule, new Vector3(0f, 0.30f, 0f), new Vector3(0.16f, 0.34f, 0.16f), mats["catOrange"], tailPivot, false);
             CreatePrimitiveChild("TailTip", PrimitiveType.Sphere, new Vector3(0f, 0.62f, 0f), new Vector3(0.18f, 0.18f, 0.18f), mats["catCream"], tailPivot, false);
 
-            // Conductor Baton + subtle glow light
             var batonPivot = new GameObject("BatonPivot").transform;
             batonPivot.SetParent(visuals.transform, false);
             batonPivot.localPosition = new Vector3(0.42f, 0.78f, 0.25f);
@@ -750,18 +764,29 @@ namespace Arpeggio.Editor
             var anim = root.AddComponent<CatProceduralAnimator>();
             anim.Configure(visuals.transform, tailPivot, scarfPivot, batonPivot);
 
-            return root.AddComponent<PlayerController>();
+            var pc = root.AddComponent<PlayerController>();
+            pc.ConfigureVfx(slashArcMesh, mats["baton"]);
+            return pc;
         }
 
-        // --- Environment Architecture ---
+        // --- World Architecture & Sculpted Meshes ---
+        private static GameObject CreateMeshObj(string name, Mesh mesh, Vector3 localPos, Vector3 localScale, Material mat, Transform parent)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = localScale;
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
+        }
+
         private static void BuildGroundedPlatform(string name, Vector3 topCenter, float width, float depth, float foundationHeight, Material topMat, Material baseMat, Transform parent)
         {
             var group = new GameObject(name);
             group.transform.SetParent(parent);
-            // Solid top deck (y = -0.35..0)
             CreatePrimitiveChild("TopCap", PrimitiveType.Cube, new Vector3(topCenter.x, topCenter.y - 0.18f, topCenter.z),
                 new Vector3(width, 0.36f, depth), topMat, group.transform, true);
-            // Grounded stone under-wall extending down so platforms never float thinly
             CreatePrimitiveChild("Foundation", PrimitiveType.Cube, new Vector3(topCenter.x, topCenter.y - 0.36f - foundationHeight * 0.5f, topCenter.z),
                 new Vector3(width - 0.16f, foundationHeight, depth - 0.25f), baseMat, group.transform, true);
         }
@@ -786,12 +811,23 @@ namespace Arpeggio.Editor
             CreatePrimitiveChild(name, PrimitiveType.Cube, pos, scale, waterMat, parent, false);
         }
 
-        private static void BuildParallaxDome(string name, Vector3 pos, Vector3 scale, Material mat, Transform parent)
+        private static void BuildArchSupport(Vector3 pos, Material mat, Mesh archMesh, Transform parent)
         {
-            CreatePrimitiveChild(name, PrimitiveType.Sphere, pos, scale, mat, parent, false);
+            var arch = CreateMeshObj("BridgeStoneArch", archMesh, pos, new Vector3(1.45f, 1.15f, 1.4f), mat, parent);
+            arch.transform.localRotation = Quaternion.identity;
         }
 
-        private static void BuildToriiGate(Vector3 pos, Material beamMat, Material baseMat, Transform parent)
+        private static void BuildParallaxMountain(string name, Vector3 pos, Vector3 scale, Material mat, Mesh mtnMesh, Transform parent)
+        {
+            CreateMeshObj(name, mtnMesh, pos, scale, mat, parent);
+        }
+
+        private static void BuildForegroundSilhouette(string name, Vector3 pos, Vector3 scale, Material mat, Transform parent)
+        {
+            CreatePrimitiveChild(name, PrimitiveType.Cube, pos, scale, mat, parent, false);
+        }
+
+        private static void BuildToriiGate(Vector3 pos, Material beamMat, Material baseMat, Mesh archMesh, Transform parent)
         {
             var gate = new GameObject("SanctuaryToriiGate");
             gate.transform.SetParent(parent);
@@ -802,9 +838,11 @@ namespace Arpeggio.Editor
             CreatePrimitiveChild("Base_Front", PrimitiveType.Cube, new Vector3(0f, 0.25f, -2.2f), new Vector3(0.8f, 0.5f, 0.8f), baseMat, gate.transform, false);
             CreatePrimitiveChild("CrossBeam", PrimitiveType.Cube, new Vector3(0f, 4.3f, 0f), new Vector3(0.55f, 0.36f, 5.2f), beamMat, gate.transform, false);
             CreatePrimitiveChild("TopRoof", PrimitiveType.Cube, new Vector3(0f, 5.1f, 0f), new Vector3(0.85f, 0.42f, 6.2f), baseMat, gate.transform, false);
+            var arch = CreateMeshObj("GateArchCrown", archMesh, new Vector3(0f, 3.3f, 0f), new Vector3(0.95f, 0.65f, 1.0f), baseMat, gate.transform);
+            arch.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
         }
 
-        private static void BuildStylizedTree(Vector3 pos, float scale, Material trunkMat, Material canopyMat, Transform parent)
+        private static void BuildStylizedTree(Vector3 pos, float scale, Material trunkMat, Material canopyMat, Mesh blossomMesh, Transform parent)
         {
             var tree = new GameObject("SeasonalTree");
             tree.transform.SetParent(parent);
@@ -813,9 +851,9 @@ namespace Arpeggio.Editor
             CreatePrimitiveChild("Trunk", PrimitiveType.Cylinder, new Vector3(0f, 1.6f, 0f), new Vector3(0.55f, 1.6f, 0.55f), trunkMat, tree.transform, false);
             CreatePrimitiveChild("Branch_L", PrimitiveType.Cylinder, new Vector3(-0.6f, 2.6f, 0f), new Vector3(0.28f, 0.9f, 0.28f), trunkMat, tree.transform, false)
                 .transform.localRotation = Quaternion.Euler(0f, 0f, 32f);
-            CreatePrimitiveChild("CanopyMain", PrimitiveType.Sphere, new Vector3(0f, 3.9f, 0f), new Vector3(3.3f, 2.4f, 2.9f), canopyMat, tree.transform, false);
-            CreatePrimitiveChild("CanopyLeft", PrimitiveType.Sphere, new Vector3(-1.3f, 3.4f, 0.3f), new Vector3(2.2f, 1.7f, 2.0f), canopyMat, tree.transform, false);
-            CreatePrimitiveChild("CanopyRight", PrimitiveType.Sphere, new Vector3(1.2f, 3.2f, -0.2f), new Vector3(2.1f, 1.6f, 1.9f), canopyMat, tree.transform, false);
+            CreateMeshObj("CanopyMain", blossomMesh, new Vector3(0f, 3.9f, 0f), new Vector3(2.9f, 2.2f, 2.6f), canopyMat, tree.transform);
+            CreateMeshObj("CanopyLeft", blossomMesh, new Vector3(-1.3f, 3.4f, 0.3f), new Vector3(2.0f, 1.6f, 1.8f), canopyMat, tree.transform);
+            CreateMeshObj("CanopyRight", blossomMesh, new Vector3(1.2f, 3.2f, -0.2f), new Vector3(1.9f, 1.5f, 1.7f), canopyMat, tree.transform);
         }
 
         private static void BuildLantern(Vector3 pos, Material stoneMat, Material glowMat, Transform parent, bool addLight)
@@ -876,7 +914,7 @@ namespace Arpeggio.Editor
             trig.Configure(locId, display, season, bossTrigger);
         }
 
-        private static void CreateAbilityShrine(string name, Vector3 pos, AbilityType ability, Material stoneMat, Material crystalMat, Transform parent)
+        private static void CreateAbilityShrine(string name, Vector3 pos, AbilityType ability, Material stoneMat, Material crystalMat, Mesh crystalMesh, Transform parent)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent);
@@ -888,9 +926,8 @@ namespace Arpeggio.Editor
             trig.center = new Vector3(0f, 0.8f, 0f);
 
             CreatePrimitiveChild("Pedestal", PrimitiveType.Cylinder, new Vector3(0f, 0.45f, 0.4f), new Vector3(1.25f, 0.45f, 1.25f), stoneMat, go.transform, false);
-            var crystal = CreatePrimitiveChild("Crystal", PrimitiveType.Cube, new Vector3(0f, 1.5f, 0.4f), new Vector3(0.58f, 0.58f, 0.58f), crystalMat, go.transform, false);
-            crystal.transform.localRotation = Quaternion.Euler(35f, 45f, 35f);
-            crystal.AddComponent<AmbientBobAndSpin>().Configure(0.14f, 2.2f, new Vector3(0f, 65f, 0f));
+            var crystal = CreateMeshObj("Crystal", crystalMesh, new Vector3(0f, 1.6f, 0.4f), Vector3.one * 0.72f, crystalMat, go.transform);
+            crystal.AddComponent<AmbientBobAndSpin>().Configure(0.14f, 2.2f, new Vector3(0f, 70f, 0f));
             BuildPointLight("ShrineLight", new Vector3(0f, 1.6f, 0.4f), new Color(0.3f, 0.88f, 1f), 2.5f, 7f, go.transform);
 
             var shrine = go.AddComponent<AbilityShrine>();
@@ -916,7 +953,7 @@ namespace Arpeggio.Editor
             pickup.Configure(noteId, season);
         }
 
-        private static void CreateEnemy(string name, EnemyArchetype type, Vector3 pos, Material bodyMat, Material eyeMat, Material shieldMat, float halfPatrol, Transform parent)
+        private static void CreateEnemy(string name, EnemyArchetype type, Vector3 pos, Material bodyMat, Material eyeMat, Material shieldMat, Material hpFillMat, Material hpBgMat, float halfPatrol, Transform parent)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent);
@@ -937,8 +974,17 @@ namespace Arpeggio.Editor
             var shield = CreatePrimitiveChild("ShieldDome", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 2.2f, shieldMat, go.transform, false);
             shield.SetActive(type == EnemyArchetype.ShieldedSpirit);
 
+            // World-space floating HP bar
+            var hpBarRoot = new GameObject("WorldHpBar");
+            hpBarRoot.transform.SetParent(go.transform, false);
+            hpBarRoot.transform.localPosition = new Vector3(0f, 1.45f, 0f);
+            CreatePrimitiveChild("HpBg", PrimitiveType.Cube, Vector3.zero, new Vector3(1.36f, 0.18f, 0.05f), hpBgMat, hpBarRoot.transform, false);
+            var hpFill = CreatePrimitiveChild("HpFill", PrimitiveType.Cube, new Vector3(0f, 0f, -0.02f), new Vector3(1.3f, 0.14f, 0.06f), hpFillMat, hpBarRoot.transform, false);
+            var worldHp = hpBarRoot.AddComponent<EnemyWorldHpBar>();
+            worldHp.Configure(hpFill.transform, 1.3f);
+
             var enemy = go.AddComponent<EnemyController>();
-            enemy.Configure(type, body.GetComponent<Renderer>(), shield, halfPatrol);
+            enemy.Configure(type, body.GetComponent<Renderer>(), shield, worldHp, halfPatrol);
         }
 
         private static TempleGate CreateTempleGate(Vector3 pos, Material mat, Transform parent)
@@ -952,7 +998,7 @@ namespace Arpeggio.Editor
             return go.AddComponent<TempleGate>();
         }
 
-        private static BossController CreateBoss(Vector3 pos, Material bodyMat, Material eyeMat, Material shieldMat, float minX, float maxX, Transform parent)
+        private static BossController CreateBoss(Vector3 pos, Material bodyMat, Material eyeMat, Material shieldMat, Mesh crystalMesh, float minX, float maxX, Transform parent)
         {
             var go = new GameObject("GuardianOfSilence_Boss");
             go.transform.SetParent(parent);
@@ -967,9 +1013,9 @@ namespace Arpeggio.Editor
             CreatePrimitiveChild("BossEye_L", PrimitiveType.Sphere, new Vector3(-0.34f, 0.45f, 0.85f), new Vector3(0.28f, 0.24f, 0.16f), eyeMat, go.transform, false);
             CreatePrimitiveChild("BossEye_R", PrimitiveType.Sphere, new Vector3(0.34f, 0.45f, 0.85f), new Vector3(0.28f, 0.24f, 0.16f), eyeMat, go.transform, false);
 
-            var shard1 = CreatePrimitiveChild("BossShard_L", PrimitiveType.Cube, new Vector3(-1.55f, 0.5f, 0f), new Vector3(0.32f, 0.72f, 0.32f), eyeMat, go.transform, false);
+            var shard1 = CreateMeshObj("BossShard_L", crystalMesh, new Vector3(-1.65f, 0.5f, 0f), Vector3.one * 0.55f, eyeMat, go.transform);
             shard1.AddComponent<AmbientBobAndSpin>().Configure(0.24f, 2.5f, new Vector3(15f, 90f, 20f));
-            var shard2 = CreatePrimitiveChild("BossShard_R", PrimitiveType.Cube, new Vector3(1.55f, 0.5f, 0f), new Vector3(0.32f, 0.72f, 0.32f), eyeMat, go.transform, false);
+            var shard2 = CreateMeshObj("BossShard_R", crystalMesh, new Vector3(1.65f, 0.5f, 0f), Vector3.one * 0.55f, eyeMat, go.transform);
             shard2.AddComponent<AmbientBobAndSpin>().Configure(0.24f, 2.8f, new Vector3(-15f, -90f, 20f));
 
             var shield = CreatePrimitiveChild("BossShieldDome", PrimitiveType.Sphere, Vector3.zero, Vector3.one * 3.5f, shieldMat, go.transform, false);
@@ -980,7 +1026,7 @@ namespace Arpeggio.Editor
             return boss;
         }
 
-        private static ResonanceAltar CreateResonanceAltar(Vector3 pos, Material stoneMat, Material goldMat, Transform parent)
+        private static ResonanceAltar CreateResonanceAltar(Vector3 pos, Material stoneMat, Transform parent)
         {
             var go = new GameObject("ResonanceAltar");
             go.transform.SetParent(parent);
@@ -1025,7 +1071,7 @@ namespace Arpeggio.Editor
             main.gravityModifier = 0.08f;
 
             var emission = ps.emission;
-            emission.rateOverTime = 34f;
+            emission.rateOverTime = 36f;
 
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Box;
@@ -1053,8 +1099,8 @@ namespace Arpeggio.Editor
             return go;
         }
 
-        // --- Polished Ori-Style HUD ---
-        private static void BuildHudCanvas()
+        // --- Polished Ori HUD + Full Demo Shell (Title, Controls, Pause, Floating Text Layer) ---
+        private static RectTransform BuildHudAndDemoShell(Material unused)
         {
             var es = new GameObject("EventSystem");
             es.AddComponent<EventSystem>();
@@ -1070,10 +1116,17 @@ namespace Arpeggio.Editor
             canvasGo.AddComponent<GraphicRaycaster>();
 
             var hud = canvasGo.AddComponent<ArpeggioHUD>();
+            var shell = canvasGo.AddComponent<DemoShellUI>();
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Color goldFrame = new Color(0.86f, 0.72f, 0.34f, 0.85f);
 
-            // Top-Left Musical Staff Panel with Golden Frame
+            // Floating Popup Text Layer
+            var floatLayerGo = new GameObject("FloatingTextLayer", typeof(RectTransform));
+            floatLayerGo.transform.SetParent(canvasGo.transform, false);
+            var floatLayerRt = floatLayerGo.GetComponent<RectTransform>();
+            StretchToFill(floatLayerRt);
+
+            // Top-Left Musical Staff Panel
             var staffFrame = CreatePanel("TopLeft_MusicalStaff_Frame", canvasGo.transform,
                 new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                 new Vector2(26f, -22f), new Vector2(446f, 124f), goldFrame);
@@ -1098,7 +1151,7 @@ namespace Arpeggio.Editor
                 StretchToFill(noteLabels[i].rectTransform);
             }
 
-            // Bottom-Center Ori-Style HUD with Golden Frame
+            // Bottom-Center Ori-Style HUD
             var bottomFrame = CreatePanel("BottomCenter_OriHUD_Frame", canvasGo.transform,
                 new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(0f, 20f), new Vector2(826f, 102f), goldFrame);
@@ -1145,7 +1198,7 @@ namespace Arpeggio.Editor
                 new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
                 new Vector2(-24f, 22f), new Vector2(460f, 64f), new Color(0.07f, 0.08f, 0.13f, 0.80f));
             var controlsTxt = CreateText("ControlsText", controlsBar.transform, font,
-                "A/D Move | Space Jump | LMB Slash | Shift Dash\nRMB Arc | Q Smash | E Interact | R Reset",
+                "A/D Move | Space Jump | LMB Slash | Shift Dash\nRMB Arc | Q Smash | E Interact | Esc Pause",
                 Vector2.zero, new Vector2(440f, 56f), 14, TextAnchor.MiddleCenter, new Color(0.88f, 0.90f, 0.96f));
             StretchToFill(controlsTxt.rectTransform);
 
@@ -1173,7 +1226,7 @@ namespace Arpeggio.Editor
             CenterTopRect(bossShield.rectTransform, new Vector2(0f, -50f), new Vector2(520f, 22f));
             bossPanel.SetActive(false);
 
-            // Context Prompt & Toast Messages with Drop Shadows
+            // Context Prompt & Toast Messages
             var promptObj = new GameObject("PromptText", typeof(RectTransform), typeof(Text), typeof(Shadow));
             promptObj.transform.SetParent(canvasGo.transform, false);
             var promptRt = promptObj.GetComponent<RectTransform>();
@@ -1204,21 +1257,113 @@ namespace Arpeggio.Editor
             toastTxt.color = new Color(1f, 0.92f, 0.62f);
             ConfigureDropShadow(toastObj.GetComponent<Shadow>());
 
-            // Victory Banner
+            // Victory Banner with Restart button
             var victoryFrame = CreatePanel("VictoryPanel", canvasGo.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(688f, 208f), goldFrame);
+                Vector2.zero, new Vector2(720f, 260f), goldFrame);
             var victoryPanel = CreatePanel("VictoryInner", victoryFrame.transform,
                 new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
-                Vector2.zero, new Vector2(680f, 200f), new Color(0.08f, 0.10f, 0.16f, 0.94f));
+                Vector2.zero, new Vector2(712f, 252f), new Color(0.08f, 0.10f, 0.16f, 0.94f));
             var vTitle = CreateText("VictoryTitle", victoryPanel.transform, font,
                 "HARMONY RESTORED!\nVivaldi's Four Seasons resound across the Sanctuary.\n\nPress [R] to Reset Prototype",
-                Vector2.zero, new Vector2(640f, 170f), 24, TextAnchor.MiddleCenter, new Color(1f, 0.88f, 0.45f));
-            StretchToFill(vTitle.rectTransform);
+                Vector2.zero, new Vector2(660f, 165f), 23, TextAnchor.MiddleCenter, new Color(1f, 0.88f, 0.45f));
+            CenterTopRect(vTitle.rectTransform, new Vector2(0f, -16f), new Vector2(660f, 165f));
+            CreateMenuButton("Btn_VictoryRestart", victoryPanel.transform, font, "Play Again", new Vector2(0f, -78f), new Vector2(220f, 46f),
+                new Color(0.22f, 0.52f, 0.68f, 1f), shell.OnRestartClicked);
             victoryFrame.SetActive(false);
+
+            // Title Screen Overlay
+            var titleBackdrop = CreatePanel("TitleScreenPanel", canvasGo.transform,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero, new Color(0.05f, 0.05f, 0.10f, 0.72f));
+            StretchToFill(titleBackdrop.GetComponent<RectTransform>());
+
+            var titleCardFrame = CreatePanel("TitleCardFrame", titleBackdrop.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(660f, 380f), goldFrame);
+            var titleCard = CreatePanel("TitleCard", titleCardFrame.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(652f, 372f), new Color(0.08f, 0.09f, 0.16f, 0.95f));
+
+            var tHead = CreateText("TitleHeading", titleCard.transform, font, "ARPEGGIO",
+                Vector2.zero, new Vector2(600f, 70f), 54, TextAnchor.MiddleCenter, new Color(1f, 0.88f, 0.48f));
+            CenterTopRect(tHead.rectTransform, new Vector2(0f, -28f), new Vector2(600f, 70f));
+
+            var tSub = CreateText("TitleSubtitle", titleCard.transform, font,
+                "Four Seasons of the Silent Sanctuary  •  2.5D Playable Demo",
+                Vector2.zero, new Vector2(600f, 36f), 19, TextAnchor.MiddleCenter, new Color(0.84f, 0.88f, 0.96f));
+            CenterTopRect(tSub.rectTransform, new Vector2(0f, -104f), new Vector2(600f, 36f));
+
+            CreateMenuButton("Btn_PlayDemo", titleCard.transform, font, "Play Demo  [Enter]", new Vector2(0f, 12f), new Vector2(280f, 54f),
+                new Color(0.20f, 0.58f, 0.46f, 1f), shell.OnPlayDemoClicked);
+            CreateMenuButton("Btn_TitleControls", titleCard.transform, font, "Controls & Guide", new Vector2(0f, -54f), new Vector2(280f, 48f),
+                new Color(0.22f, 0.34f, 0.52f, 1f), shell.ToggleControlsPanel);
+            var titleMuteTxt = CreateMenuButton("Btn_TitleMute", titleCard.transform, font, "Sound: ON", new Vector2(0f, -114f), new Vector2(280f, 44f),
+                new Color(0.26f, 0.24f, 0.36f, 1f), shell.OnToggleMuteClicked);
+
+            // Controls Overlay
+            var controlsModalFrame = CreatePanel("ControlsPanel", canvasGo.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(680f, 380f), goldFrame);
+            var controlsModal = CreatePanel("ControlsInner", controlsModalFrame.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(672f, 372f), new Color(0.07f, 0.08f, 0.14f, 0.97f));
+            var cBody = CreateText("ControlsBody", controlsModal.transform, font,
+                "CONTROLS & GOAL\n\n" +
+                "• A / D : Run Left / Right   |   Space / W : Jump\n" +
+                "• Left Click (or J) : Spirit Slash (+1 Energy on hit)\n" +
+                "• Left Shift (or K) : Wind Dash (Unlock in Spring, crosses bridge gap)\n" +
+                "• Right Click (or L) : Spirit Arc (Unlock in Summer)\n" +
+                "• Q : Chord Smash (Unlock in Autumn, breaks Enemy & Boss Shields)\n" +
+                "• E : Attune Shrines   |   1-4 : Play Do-Mi-Sol-Si at Resonance Altar",
+                Vector2.zero, new Vector2(620f, 260f), 18, TextAnchor.MiddleLeft, Color.white);
+            CenterTopRect(cBody.rectTransform, new Vector2(0f, -22f), new Vector2(620f, 260f));
+            CreateMenuButton("Btn_CloseControls", controlsModal.transform, font, "Close", new Vector2(0f, -135f), new Vector2(200f, 44f),
+                new Color(0.32f, 0.28f, 0.42f, 1f), shell.ToggleControlsPanel);
+            controlsModalFrame.SetActive(false);
+
+            // Pause Menu [Esc]
+            var pauseBackdrop = CreatePanel("PausePanel", canvasGo.transform,
+                Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f),
+                Vector2.zero, Vector2.zero, new Color(0.04f, 0.04f, 0.08f, 0.72f));
+            StretchToFill(pauseBackdrop.GetComponent<RectTransform>());
+            var pauseFrame = CreatePanel("PauseFrame", pauseBackdrop.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(420f, 310f), goldFrame);
+            var pauseCard = CreatePanel("PauseCard", pauseFrame.transform,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                Vector2.zero, new Vector2(412f, 302f), new Color(0.08f, 0.09f, 0.16f, 0.96f));
+            var pTitle = CreateText("PauseTitle", pauseCard.transform, font, "PAUSED",
+                Vector2.zero, new Vector2(360f, 44f), 30, TextAnchor.MiddleCenter, new Color(1f, 0.88f, 0.48f));
+            CenterTopRect(pTitle.rectTransform, new Vector2(0f, -22f), new Vector2(360f, 44f));
+
+            CreateMenuButton("Btn_Resume", pauseCard.transform, font, "Resume", new Vector2(0f, 28f), new Vector2(240f, 44f),
+                new Color(0.20f, 0.58f, 0.46f, 1f), shell.OnResumeClicked);
+            CreateMenuButton("Btn_PauseRestart", pauseCard.transform, font, "Restart Demo", new Vector2(0f, -28f), new Vector2(240f, 44f),
+                new Color(0.24f, 0.36f, 0.54f, 1f), shell.OnRestartClicked);
+            var pauseMuteTxt = CreateMenuButton("Btn_PauseMute", pauseCard.transform, font, "Sound: ON", new Vector2(0f, -84f), new Vector2(240f, 44f),
+                new Color(0.26f, 0.24f, 0.36f, 1f), shell.OnToggleMuteClicked);
+            pauseBackdrop.SetActive(false);
 
             hud.BindReferences(zoneText, noteIcons, noteLabels, lifeImgs, energyImgs, skillImgs, skillTxts,
                 bossPanel, bossName, hpFillImg, bossShield, promptTxt, toastTxt, victoryFrame);
+            shell.BindReferences(titleBackdrop, controlsModalFrame, pauseBackdrop, vTitle, new[] { titleMuteTxt, pauseMuteTxt });
+
+            return floatLayerRt;
+        }
+
+        private static Text CreateMenuButton(string name, Transform parent, Font font, string label, Vector2 pos, Vector2 size, Color bgColor, UnityAction onClick)
+        {
+            var btnGo = CreatePanel(name, parent,
+                new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+                pos, size, bgColor);
+            var btn = btnGo.AddComponent<Button>();
+            UnityEditor.Events.UnityEventTools.AddPersistentListener(btn.onClick, onClick);
+
+            var txt = CreateText(name + "_Label", btnGo.transform, font, label,
+                Vector2.zero, size, 19, TextAnchor.MiddleCenter, Color.white);
+            StretchToFill(txt.rectTransform);
+            return txt;
         }
 
         private static GameObject CreatePanel(string name, Transform parent, Vector2 anchorMin, Vector2 anchorMax, Vector2 pivot, Vector2 pos, Vector2 size, Color color)

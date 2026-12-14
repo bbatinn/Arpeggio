@@ -14,15 +14,18 @@ namespace Arpeggio
         public Color ambientSkyColor;
         public Color ambientEquatorColor;
         public Color ambientGroundColor;
-        public Color skyBackdropTint;
+        public Color skyTopColor;
+        public Color skyMidColor;
+        public Color skyHorizonColor;
+        public Color skySunColor;
         public Color fogColor;
         public float fogDensity;
         public ParticleSystem ambientParticles;
     }
 
     /// <summary>
-    /// Smoothly blends directional lighting, Trilight gradient ambient colors, painted sky backdrop tint,
-    /// fog, and seasonal particle systems across the Four Seasons zones.
+    /// Smoothly blends directional lighting, Trilight gradient ambient colors, custom SkyBackdrop shader
+    /// (Top/Mid/Horizon/Sun), fog, and seasonal particle systems across the Four Seasons zones.
     /// </summary>
     public class SeasonAtmosphereManager : MonoBehaviour
     {
@@ -42,11 +45,15 @@ namespace Arpeggio
         private Color _targetSkyColor = new Color(0.55f, 0.56f, 0.72f);
         private Color _targetEquatorColor = new Color(0.45f, 0.40f, 0.44f);
         private Color _targetGroundColor = new Color(0.24f, 0.20f, 0.22f);
-        private Color _targetBackdropTint = new Color(0.86f, 0.78f, 0.88f);
+        private Color _targetBackdropTop = new Color(0.44f, 0.52f, 0.82f);
+        private Color _targetBackdropMid = new Color(0.86f, 0.66f, 0.78f);
+        private Color _targetBackdropHorizon = new Color(1.0f, 0.90f, 0.82f);
+        private Color _targetBackdropSun = new Color(1.0f, 0.95f, 0.80f);
         private Color _targetFogColor = new Color(0.84f, 0.80f, 0.82f);
-        private float _targetFogDensity = 0.007f;
+        private float _targetFogDensity = 0.006f;
 
         private Material _skyMatInstance;
+        private Color _curTop, _curMid, _curHorizon, _curSun;
 
         private void Awake()
         {
@@ -88,7 +95,10 @@ namespace Arpeggio
                 _targetSkyColor = p.ambientSkyColor;
                 _targetEquatorColor = p.ambientEquatorColor;
                 _targetGroundColor = p.ambientGroundColor;
-                _targetBackdropTint = p.skyBackdropTint;
+                _targetBackdropTop = p.skyTopColor;
+                _targetBackdropMid = p.skyMidColor;
+                _targetBackdropHorizon = p.skyHorizonColor;
+                _targetBackdropSun = p.skySunColor;
                 _targetFogColor = p.fogColor;
                 _targetFogDensity = p.fogDensity;
             }
@@ -106,7 +116,10 @@ namespace Arpeggio
                 _targetSkyColor = p.ambientSkyColor;
                 _targetEquatorColor = p.ambientEquatorColor;
                 _targetGroundColor = p.ambientGroundColor;
-                _targetBackdropTint = p.skyBackdropTint;
+                _targetBackdropTop = p.skyTopColor;
+                _targetBackdropMid = p.skyMidColor;
+                _targetBackdropHorizon = p.skyHorizonColor;
+                _targetBackdropSun = p.skySunColor;
                 _targetFogColor = p.fogColor;
                 _targetFogDensity = p.fogDensity;
 
@@ -120,16 +133,14 @@ namespace Arpeggio
                 RenderSettings.ambientGroundColor = _targetGroundColor;
                 RenderSettings.fogColor = _targetFogColor;
                 RenderSettings.fogDensity = _targetFogDensity;
-                ApplySkyColor(_targetBackdropTint);
+
+                _curTop = _targetBackdropTop;
+                _curMid = _targetBackdropMid;
+                _curHorizon = _targetBackdropHorizon;
+                _curSun = _targetBackdropSun;
+                ApplySkyShaderColors();
             }
             UpdateParticlesForSeason(season);
-        }
-
-        public string GetSeasonDisplayTitle(SeasonType season)
-        {
-            if (FindProfile(season, out var p) && !string.IsNullOrEmpty(p.displayTitle))
-                return p.displayTitle;
-            return season.ToString();
         }
 
         private void UpdateParticlesForSeason(SeasonType active)
@@ -178,20 +189,20 @@ namespace Arpeggio
             RenderSettings.fogColor = Color.Lerp(RenderSettings.fogColor, _targetFogColor, t);
             RenderSettings.fogDensity = Mathf.Lerp(RenderSettings.fogDensity, _targetFogDensity, t);
 
-            if (_skyMatInstance != null)
-            {
-                Color current = _skyMatInstance.HasProperty("_BaseColor")
-                    ? _skyMatInstance.GetColor("_BaseColor")
-                    : _skyMatInstance.color;
-                ApplySkyColor(Color.Lerp(current, _targetBackdropTint, t));
-            }
+            _curTop = Color.Lerp(_curTop, _targetBackdropTop, t);
+            _curMid = Color.Lerp(_curMid, _targetBackdropMid, t);
+            _curHorizon = Color.Lerp(_curHorizon, _targetBackdropHorizon, t);
+            _curSun = Color.Lerp(_curSun, _targetBackdropSun, t);
+            ApplySkyShaderColors();
         }
 
-        private void ApplySkyColor(Color c)
+        private void ApplySkyShaderColors()
         {
             if (_skyMatInstance == null) return;
-            if (_skyMatInstance.HasProperty("_BaseColor")) _skyMatInstance.SetColor("_BaseColor", c);
-            _skyMatInstance.color = c;
+            if (_skyMatInstance.HasProperty("_TopColor")) _skyMatInstance.SetColor("_TopColor", _curTop);
+            if (_skyMatInstance.HasProperty("_MidColor")) _skyMatInstance.SetColor("_MidColor", _curMid);
+            if (_skyMatInstance.HasProperty("_HorizonColor")) _skyMatInstance.SetColor("_HorizonColor", _curHorizon);
+            if (_skyMatInstance.HasProperty("_SunColor")) _skyMatInstance.SetColor("_SunColor", _curSun);
         }
     }
 }

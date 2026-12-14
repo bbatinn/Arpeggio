@@ -30,6 +30,14 @@ namespace Arpeggio
         private SeasonType _currentSeason = SeasonType.Courtyard;
         private readonly bool[] _unlockedNotes = new bool[4];
 
+        public bool IsMuted { get; private set; }
+
+        public void ToggleMute()
+        {
+            IsMuted = !IsMuted;
+            AudioListener.volume = IsMuted ? 0f : 1f;
+        }
+
         private static readonly float[] NoteFreqs = { 261.63f, 329.63f, 392.00f, 493.88f }; // C4 (Do), E4 (Mi), G4 (Sol), B4 (Si)
 
         private void Awake()

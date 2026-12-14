@@ -3,8 +3,7 @@ using UnityEngine;
 namespace Arpeggio
 {
     /// <summary>
-    /// 2.5D Enemy AI constrained to the X-Y gameplay lane (Z = 0) with platform patrol clamping
-    /// so enemies don't walk off bridge ledges.
+    /// 2.5D Enemy AI constrained to X-Y lane (Z = 0) with floating HP bar, hit-stop, and burst VFX.
     /// </summary>
     public class EnemyController : MonoBehaviour
     {
@@ -21,6 +20,7 @@ namespace Arpeggio
         [Header("Visual Links")]
         [SerializeField] private Renderer bodyRenderer;
         [SerializeField] private GameObject shieldDome;
+        [SerializeField] private EnemyWorldHpBar hpBar;
 
         private int _hp;
         private bool _hasShield;
@@ -33,11 +33,12 @@ namespace Arpeggio
         private bool _isTelegraphing;
         private Vector3 _attackDir;
 
-        public void Configure(EnemyArchetype type, Renderer body, GameObject shield, float halfPatrol = 5.5f)
+        public void Configure(EnemyArchetype type, Renderer body, GameObject shield, EnemyWorldHpBar worldHpBar, float halfPatrol = 5.5f)
         {
             archetype = type;
             bodyRenderer = body;
             shieldDome = shield;
+            hpBar = worldHpBar;
             patrolHalfWidth = halfPatrol;
 
             switch (type)
@@ -74,11 +75,16 @@ namespace Arpeggio
             if (pc != null) _player = pc.transform;
 
             if (bodyRenderer != null && bodyRenderer.material != null)
-                _baseColor = bodyRenderer.material.color;
+            {
+                var mat = bodyRenderer.material;
+                _baseColor = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color;
+            }
         }
 
         private void Update()
         {
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive)
+                return;
             if (_player == null) return;
 
             if (_hitFlashTimer > 0f)
@@ -195,11 +201,13 @@ namespace Arpeggio
                     _hasShield = false;
                     if (shieldDome != null) shieldDome.SetActive(false);
                     SeasonalMusicManager.Instance?.PlayShieldBreak();
-                    GameManager.Instance?.ShowToast("Shield shattered!", 1.6f);
+                    GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.6f, new Color(0.7f, 0.45f, 1f), 14, 6f, 0.24f);
+                    GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 1.8f, "SHIELD BROKEN!", new Color(1f, 0.85f, 0.3f), 22);
                 }
                 else
                 {
                     SeasonalMusicManager.Instance?.PlayDissonance();
+                    GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 1.6f, "SHIELDED [Q]", new Color(0.82f, 0.55f, 1f), 19);
                     GameManager.Instance?.ShowToast("Shielded! Break shield with Chord Smash [Q].", 2.0f);
                     return false;
                 }
@@ -209,9 +217,14 @@ namespace Arpeggio
             _hitFlashTimer = 0.14f;
             SetBodyColor(Color.white);
             SeasonalMusicManager.Instance?.PlayEnemyHit();
+            GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.5f, new Color(0.85f, 0.35f, 0.95f), 8, 4.5f, 0.18f);
+            GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 1.5f, $"-{amount}", new Color(1f, 0.86f, 0.38f), 24);
+
+            if (hpBar != null) hpBar.SetRatio((float)_hp / Mathf.Max(1, maxHp));
 
             if (_hp <= 0)
             {
+                GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.5f, new Color(0.95f, 0.45f, 1f), 16, 6.2f, 0.24f);
                 HealthMote.SpawnAt(transform.position);
                 Destroy(gameObject);
             }
@@ -221,7 +234,11 @@ namespace Arpeggio
         private void SetBodyColor(Color c)
         {
             if (bodyRenderer != null && bodyRenderer.material != null)
-                bodyRenderer.material.color = c;
+            {
+                var mat = bodyRenderer.material;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                else mat.color = c;
+            }
         }
     }
 }

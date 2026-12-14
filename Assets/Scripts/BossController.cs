@@ -55,7 +55,10 @@ namespace Arpeggio
             if (pc != null) _player = pc.transform;
 
             if (bodyRenderer != null && bodyRenderer.material != null)
-                _baseColor = bodyRenderer.material.color;
+            {
+                var mat = bodyRenderer.material;
+                _baseColor = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color;
+            }
         }
 
         public void ActivateEncounter()
@@ -69,6 +72,7 @@ namespace Arpeggio
 
         private void Update()
         {
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive) return;
             if (!IsActive || IsDead || _player == null) return;
 
             if (_flashTimer > 0f)
@@ -212,12 +216,15 @@ namespace Arpeggio
                     HasShield = false;
                     if (shieldDome != null) shieldDome.SetActive(false);
                     SeasonalMusicManager.Instance?.PlayShieldBreak();
+                    GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.8f, new Color(0.75f, 0.45f, 1f), 18, 6.5f, 0.28f);
+                    GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 2.4f, "SHIELD BROKEN!", new Color(1f, 0.85f, 0.3f), 25);
                     GameManager.Instance?.ShowToast("Boss Silence Shield shattered!", 2.0f);
                     GameManager.Instance?.NotifyStateChanged();
                 }
                 else
                 {
                     SeasonalMusicManager.Instance?.PlayDissonance();
+                    GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 2.2f, "SHIELDED [Q]", new Color(0.85f, 0.55f, 1f), 21);
                     GameManager.Instance?.ShowToast("Boss is Shielded! Use Chord Smash [Q].", 1.8f);
                     return false;
                 }
@@ -227,12 +234,17 @@ namespace Arpeggio
             _flashTimer = 0.12f;
             SetColor(Color.white);
             SeasonalMusicManager.Instance?.PlayEnemyHit();
+            GameFeelManager.Instance?.TriggerHitStop(0.05f);
+            GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.6f, new Color(0.85f, 0.3f, 1f), 10, 5.2f, 0.22f);
+            GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 2.1f, $"-{amount}", new Color(1f, 0.85f, 0.35f), 26);
             GameManager.Instance?.NotifyStateChanged();
 
             if (CurrentHp <= 0)
             {
                 IsDead = true;
                 IsActive = false;
+                IsometricCamera.Instance?.Shake(0.45f, 0.4f);
+                GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.8f, new Color(1f, 0.8f, 0.35f), 28, 8.0f, 0.3f);
                 GameManager.Instance?.HandleBossDefeated();
                 gameObject.SetActive(false);
             }
@@ -243,7 +255,11 @@ namespace Arpeggio
         private void SetColor(Color c)
         {
             if (bodyRenderer != null && bodyRenderer.material != null)
-                bodyRenderer.material.color = c;
+            {
+                var mat = bodyRenderer.material;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                else mat.color = c;
+            }
         }
     }
 }

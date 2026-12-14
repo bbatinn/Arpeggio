@@ -4,9 +4,8 @@ using UnityEngine.InputSystem;
 namespace Arpeggio
 {
     /// <summary>
-    /// 2.5D side-scroller nimble cat controller on the X-Y plane (Z = 0) using Unity 6 InputSystem.
-    /// Melee (Spirit Slash) refills Resonance Energy; Wind Dash, Spirit Arc, and Chord Smash spend it.
-    /// All stats and timings are exposed in the Inspector for codeless tuning.
+    /// 2.5D side-scroller nimble cat controller on the X-Y plane (Z = 0) with coyote time, jump buffer,
+    /// combat juice (slash crescent arc, dash bursts, chord smash shockwaves, hit-stop, and popups).
     /// </summary>
     [RequireComponent(typeof(CharacterController))]
     public class PlayerController : MonoBehaviour
@@ -53,6 +52,8 @@ namespace Arpeggio
         [Header("Spawn & Visuals")]
         [SerializeField] private Vector3 courtyardSpawn = new Vector3(0f, 0.5f, 0f);
         [SerializeField] private Renderer[] bodyRenderers;
+        [SerializeField] private Mesh slashArcMesh;
+        [SerializeField] private Material vfxGlowMaterial;
 
         public int LifeCells { get; private set; }
         public int MaxLifeCells => maxLifeCells;
@@ -66,6 +67,7 @@ namespace Arpeggio
         private float _coyoteTimer;
         private float _jumpBufferTimer;
         private float _facingSign = 1f;
+        private bool _wasGrounded = true;
 
         private float _invulnTimer;
         private float _slashCdTimer;
@@ -77,6 +79,12 @@ namespace Arpeggio
         private float _dashTimer;
 
         private IInteractable _nearbyInteractable;
+
+        public void ConfigureVfx(Mesh arcMesh, Material glowMat)
+        {
+            slashArcMesh = arcMesh;
+            vfxGlowMaterial = glowMat;
+        }
 
         private void Awake()
         {
@@ -98,6 +106,9 @@ namespace Arpeggio
 
         private void Update()
         {
+            if (GameManager.Instance != null && !GameManager.Instance.IsGameplayActive)
+                return;
+
             TickTimers();
             HandleMovementAndJump();
             HandleCombatInputs();
@@ -159,8 +170,13 @@ namespace Arpeggio
             Quaternion desiredRot = Quaternion.Euler(0f, _facingSign > 0f ? 90f : -90f, 0f);
             transform.rotation = Quaternion.Slerp(transform.rotation, desiredRot, rotationSpeed * Time.deltaTime);
 
-            if (_cc.isGrounded)
+            bool grounded = _cc.isGrounded;
+            if (grounded)
             {
+                if (!_wasGrounded)
+                {
+                    GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.1f, new Color(0.88f, 0.85f, 0.80f), 6, 2.5f, 0.14f);
+                }
                 if (_verticalVel < 0f) _verticalVel = -2f;
                 _coyoteTimer = coyoteTime;
                 if (transform.position.y > -0.25f)
@@ -170,12 +186,14 @@ namespace Arpeggio
             {
                 _verticalVel += gravity * Time.deltaTime;
             }
+            _wasGrounded = grounded;
 
             if (_jumpBufferTimer > 0f && _coyoteTimer > 0f)
             {
                 _verticalVel = jumpVelocity;
                 _jumpBufferTimer = 0f;
                 _coyoteTimer = 0f;
+                GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.1f, new Color(0.75f, 0.92f, 1f), 7, 3.0f, 0.15f);
             }
 
             Vector3 velocity = new Vector3(moveX * moveSpeed, _verticalVel, 0f);
@@ -200,14 +218,12 @@ namespace Arpeggio
             var kb = Keyboard.current;
             var gm = GameManager.Instance;
 
-            // Slot 1: Spirit Slash (LMB or J)
             bool slashPressed = (mouse != null && mouse.leftButton.wasPressedThisFrame) || (kb != null && kb.jKey.wasPressedThisFrame);
             if (slashPressed && _slashCdTimer <= 0f)
             {
                 PerformSpiritSlash();
             }
 
-            // Slot 2: Wind Dash (LeftShift or K)
             bool dashPressed = kb != null && (kb.leftShiftKey.wasPressedThisFrame || kb.rightShiftKey.wasPressedThisFrame || kb.kKey.wasPressedThisFrame);
             if (dashPressed)
             {
@@ -217,7 +233,6 @@ namespace Arpeggio
                     TryWindDash();
             }
 
-            // Slot 3: Spirit Arc (RMB or L)
             bool arcPressed = (mouse != null && mouse.rightButton.wasPressedThisFrame) || (kb != null && kb.lKey.wasPressedThisFrame);
             if (arcPressed)
             {
@@ -227,7 +242,6 @@ namespace Arpeggio
                     TrySpiritArc();
             }
 
-            // Slot 4: Chord Smash (Q)
             if (kb != null && kb.qKey.wasPressedThisFrame)
             {
                 if (gm != null && !gm.IsAbilityUnlocked(AbilityType.ChordSmash))
@@ -261,8 +275,8 @@ namespace Arpeggio
             _slashCdTimer = slashCooldown;
             SeasonalMusicManager.Instance?.PlaySlash();
 
-            Vector3 center = transform.position + new Vector3(_facingSign * (slashRange * 0.65f), 0.75f, 0f);
-            SpawnRingEffect(center, slashRadius, new Color(0.45f, 0.9f, 1f, 0.85f), 0.16f);
+            Vector3 center = transform.position + new Vector3(_facingSign * (slashRange * 0.65f), 0.78f, 0f);
+            SpawnSlashArcVfx(center, _facingSign);
 
             bool hitAny = false;
             Collider[] hits = Physics.OverlapSphere(center, slashRadius);
@@ -278,7 +292,12 @@ namespace Arpeggio
                 }
             }
 
-            if (hitAny) GainEnergy(1);
+            if (hitAny)
+            {
+                GainEnergy(1);
+                GameFeelManager.Instance?.TriggerHitStop(0.04f);
+                GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 1.9f, "+1 Energy", new Color(0.35f, 0.88f, 1f), 20);
+            }
         }
 
         private void TryWindDash()
@@ -296,7 +315,8 @@ namespace Arpeggio
             _verticalVel = 0f;
 
             SeasonalMusicManager.Instance?.PlayDash();
-            SpawnRingEffect(transform.position + Vector3.up * 0.6f, 1.3f, new Color(0.55f, 1f, 0.85f), 0.24f);
+            GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.7f, new Color(0.55f, 1f, 0.85f), 12, 5.2f, 0.22f);
+            SpawnRingEffect(transform.position + Vector3.up * 0.6f, 1.35f, new Color(0.55f, 1f, 0.85f), 0.24f);
         }
 
         private Vector3 Get25DAimDirection()
@@ -334,19 +354,20 @@ namespace Arpeggio
             var boltGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             boltGo.name = "SpiritArcBolt";
             boltGo.transform.position = transform.position + Vector3.up * 0.85f + aimDir * 0.85f;
-            boltGo.transform.localScale = Vector3.one * 0.42f;
+            boltGo.transform.localScale = Vector3.one * 0.44f;
 
             var col = boltGo.GetComponent<Collider>();
             if (col != null) Destroy(col);
 
             var rend = boltGo.GetComponent<Renderer>();
-            if (rend != null && rend.material != null)
+            if (rend != null)
             {
+                if (vfxGlowMaterial != null) rend.sharedMaterial = vfxGlowMaterial;
                 rend.material.color = new Color(0.4f, 0.95f, 1f);
                 if (rend.material.HasProperty("_EmissionColor"))
                 {
                     rend.material.EnableKeyword("_EMISSION");
-                    rend.material.SetColor("_EmissionColor", new Color(0.3f, 0.85f, 1f) * 2.0f);
+                    rend.material.SetColor("_EmissionColor", new Color(0.3f, 0.88f, 1f) * 2.2f);
                 }
             }
 
@@ -364,9 +385,11 @@ namespace Arpeggio
 
             _smashCdTimer = smashCooldown;
             SeasonalMusicManager.Instance?.PlayChordSmash();
-            IsometricCamera.Instance?.Shake(0.28f, 0.22f);
+            IsometricCamera.Instance?.Shake(0.32f, 0.24f);
+            GameFeelManager.Instance?.TriggerHitStop(0.06f);
+            GameFeelManager.Instance?.SpawnParticleBurst(transform.position + Vector3.up * 0.5f, new Color(1f, 0.84f, 0.25f), 20, 7.2f, 0.26f);
 
-            SpawnRingEffect(transform.position + Vector3.up * 0.4f, smashRadius, new Color(1f, 0.84f, 0.25f), 0.35f);
+            SpawnRingEffect(transform.position + Vector3.up * 0.4f, smashRadius, new Color(1f, 0.84f, 0.25f), 0.36f);
 
             Collider[] hits = Physics.OverlapSphere(transform.position, smashRadius);
             for (int i = 0; i < hits.Length; i++)
@@ -417,6 +440,7 @@ namespace Arpeggio
         public void Heal(int amount)
         {
             LifeCells = Mathf.Min(maxLifeCells, LifeCells + amount);
+            GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 1.9f, "+1 Life", new Color(0.32f, 0.95f, 0.48f), 22);
             GameManager.Instance?.NotifyStateChanged();
         }
 
@@ -427,7 +451,9 @@ namespace Arpeggio
             LifeCells = Mathf.Max(0, LifeCells - amount);
             _invulnTimer = invulnerabilityDuration;
             SeasonalMusicManager.Instance?.PlayPlayerHurt();
-            IsometricCamera.Instance?.Shake(0.22f, 0.16f);
+            IsometricCamera.Instance?.Shake(0.24f, 0.18f);
+            GameFeelManager.Instance?.TriggerHitStop(0.05f);
+            GameFeelManager.Instance?.SpawnFloatingText(transform.position + Vector3.up * 1.9f, $"-{amount} HP", new Color(1f, 0.32f, 0.38f), 24);
             GameManager.Instance?.NotifyStateChanged();
 
             if (LifeCells <= 0)
@@ -455,7 +481,33 @@ namespace Arpeggio
             }
         }
 
-        private static void SpawnRingEffect(Vector3 pos, float targetRadius, Color color, float life)
+        private void SpawnSlashArcVfx(Vector3 pos, float facingSign)
+        {
+            if (slashArcMesh == null)
+            {
+                SpawnRingEffect(pos, slashRadius, new Color(0.45f, 0.9f, 1f), 0.16f);
+                return;
+            }
+
+            var go = new GameObject("SlashArcVfx");
+            go.transform.position = new Vector3(pos.x, pos.y, 0f);
+            go.transform.rotation = Quaternion.Euler(0f, facingSign > 0f ? 0f : 180f, 0f);
+            go.transform.localScale = Vector3.one * 1.1f;
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = slashArcMesh;
+            var mr = go.AddComponent<MeshRenderer>();
+            if (vfxGlowMaterial != null) mr.sharedMaterial = vfxGlowMaterial;
+            mr.material.color = new Color(0.42f, 0.95f, 1f);
+            if (mr.material.HasProperty("_EmissionColor"))
+            {
+                mr.material.EnableKeyword("_EMISSION");
+                mr.material.SetColor("_EmissionColor", new Color(0.35f, 0.9f, 1f) * 2.2f);
+            }
+            go.AddComponent<ExpandingRingVfx>().Init(1.65f, 0.17f);
+        }
+
+        private void SpawnRingEffect(Vector3 pos, float targetRadius, Color color, float life)
         {
             var ring = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             ring.name = "VfxRing";
@@ -466,13 +518,14 @@ namespace Arpeggio
             if (col != null) Destroy(col);
 
             var rend = ring.GetComponent<Renderer>();
-            if (rend != null && rend.material != null)
+            if (rend != null)
             {
+                if (vfxGlowMaterial != null) rend.sharedMaterial = vfxGlowMaterial;
                 rend.material.color = color;
                 if (rend.material.HasProperty("_EmissionColor"))
                 {
                     rend.material.EnableKeyword("_EMISSION");
-                    rend.material.SetColor("_EmissionColor", color * 1.4f);
+                    rend.material.SetColor("_EmissionColor", color * 1.6f);
                 }
             }
 

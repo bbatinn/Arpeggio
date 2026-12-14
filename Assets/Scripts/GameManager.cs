@@ -7,7 +7,7 @@ namespace Arpeggio
 {
     /// <summary>
     /// Central game state coordinator: tracks 4 Seasonal Notes (Do, Mi, Sol, Si), unlocked abilities,
-    /// Temple Gate unsealing, Boss defeat, Victory state, and run resets (R).
+    /// Temple Gate unsealing, Boss defeat, Victory state, demo timer, and run resets (R).
     /// </summary>
     public class GameManager : MonoBehaviour
     {
@@ -25,8 +25,10 @@ namespace Arpeggio
         [SerializeField] private bool spiritArcUnlocked;
         [SerializeField] private bool chordSmashUnlocked;
 
+        public bool IsGameplayActive { get; private set; } = true;
         public bool IsBossDefeated { get; private set; }
         public bool IsVictory { get; private set; }
+        public float RunElapsedSeconds { get; private set; }
         public string CurrentZoneId { get; private set; } = "CentralCourtyard";
         public string CurrentZoneDisplay { get; private set; } = "Central Courtyard";
         public SeasonType CurrentSeason { get; private set; } = SeasonType.Courtyard;
@@ -53,17 +55,34 @@ namespace Arpeggio
 
         private void Start()
         {
-            ShowToast("Explore the Four Seasons, recover Do-Mi-Sol-Si, and restore Vivaldi's Harmony!", 4.5f);
             NotifyStateChanged();
         }
 
         private void Update()
         {
+            if (IsGameplayActive && !IsVictory)
+            {
+                RunElapsedSeconds += Time.deltaTime;
+            }
+
             var kb = Keyboard.current;
-            if (kb != null && kb.rKey.wasPressedThisFrame)
+            if (kb != null && kb.rKey.wasPressedThisFrame && IsGameplayActive)
             {
                 ResetRun();
             }
+        }
+
+        public void SetGameplayActive(bool active)
+        {
+            IsGameplayActive = active;
+        }
+
+        public void StartDemo()
+        {
+            IsGameplayActive = true;
+            RunElapsedSeconds = 0f;
+            ShowToast("Explore the Four Seasons, recover Do-Mi-Sol-Si, and restore Vivaldi's Harmony!", 4.5f);
+            NotifyStateChanged();
         }
 
         public void ConfigureSceneRefs(TempleGate gate, BossController bossCtrl, ResonanceAltar altar, PlayerController playerCtrl)
@@ -115,6 +134,9 @@ namespace Arpeggio
             if (SeasonalMusicManager.Instance != null)
                 SeasonalMusicManager.Instance.PlayShrineUnlock();
 
+            if (player != null)
+                GameFeelManager.Instance?.SpawnParticleBurst(player.transform.position + Vector3.up * 1.2f, new Color(0.35f, 0.95f, 1f), 16, 5.5f, 0.24f);
+
             ShowToast($"Ability Unlocked: {FormatAbilityName(ability)}!", 3.2f);
             NotifyStateChanged();
         }
@@ -130,6 +152,12 @@ namespace Arpeggio
             {
                 SeasonalMusicManager.Instance.PlayNoteChime(note);
                 SeasonalMusicManager.Instance.UnlockNoteLayer(note);
+            }
+
+            if (player != null)
+            {
+                GameFeelManager.Instance?.SpawnParticleBurst(player.transform.position + Vector3.up * 1.2f, new Color(1f, 0.85f, 0.25f), 18, 5.8f, 0.26f);
+                GameFeelManager.Instance?.SpawnFloatingText(player.transform.position + Vector3.up * 2.1f, $"Note {note}!", new Color(1f, 0.88f, 0.3f), 28);
             }
 
             int total = CollectedNoteCount;
@@ -180,12 +208,13 @@ namespace Arpeggio
                 SeasonalMusicManager.Instance.PlayVictoryFinale();
             }
 
-            ShowToast("FOUR SEASONS HARMONY RESTORED! Press [R] to play again.", 8.0f);
+            ShowToast("FOUR SEASONS HARMONY RESTORED!", 6.0f);
             NotifyStateChanged();
         }
 
         public void ResetRun()
         {
+            Time.timeScale = 1f;
             if (SeasonalMusicManager.Instance != null)
                 SeasonalMusicManager.Instance.ResetMusicState();
 
